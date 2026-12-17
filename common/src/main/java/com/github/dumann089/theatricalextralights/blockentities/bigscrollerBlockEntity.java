@@ -33,7 +33,7 @@ public class bigscrollerBlockEntity extends ExtraLightsLightBlockEntity implemen
     };
 
     private int activePersonalityIndex = 0;
-    private final int[] sectionIntensities = {255, 255, 255};
+    private final int[] sectionIntensities = {0, 0, 0};
     private int scrollerPosition = 0;
     private int[] gelColors = DEFAULT_GEL_COLORS.clone();
 

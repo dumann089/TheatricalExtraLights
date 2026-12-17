@@ -6,6 +6,7 @@ import com.github.dumann089.theatricalextralights.client.render.laser.LaserFigur
 import com.github.dumann089.theatricalextralights.client.render.laser.LaserRaymarchRenderer;
 import com.github.dumann089.theatricalextralights.config.TheatricalExtraLightsConfig;
 import com.github.dumann089.theatricalextralights.util.FixtureMountTransform;
+import com.github.dumann089.theatricalextralights.util.FixtureResizerController;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -395,6 +396,8 @@ public class LaserMirrorRenderer extends ExtraLightsRenderer<LaserMirrorBlockEnt
     public void preparePoseStack(LaserMirrorBlockEntity blockEntity, PoseStack poseStack, Direction facing,
                                  float partialTicks, boolean isFlipped, BlockState blockState, boolean isHanging) {
         FixtureMountTransform.apply(poseStack, blockEntity);
+        FixtureResizerController.apply(poseStack, blockEntity);
+
         applyBasePose(blockEntity, poseStack, facing, isFlipped, blockState, isHanging);
 
         float[] panPivot = blockEntity.getFixture().getPanRotationPosition();

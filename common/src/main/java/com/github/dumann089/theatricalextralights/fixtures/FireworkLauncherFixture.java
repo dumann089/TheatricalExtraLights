@@ -23,7 +23,7 @@ public class FireworkLauncherFixture extends Fixture {
 
     private final ResourceLocation staticModel;
     private final ResourceLocation panModel;
-    private final float[] tiltPivot = new float[]{0.5f, 0.25f, 0.5f};
+    private final float[] tiltPivot = new float[]{0.5f, 0.05f, 0.5f};
 
     public FireworkLauncherFixture(FireworkPreset preset) {
         this.staticModel = new ResourceLocation(TheatricalExtraLights.MOD_ID, "block/firework/" + preset.getBlockId() + "_static");

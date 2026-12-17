@@ -102,6 +102,13 @@ public class BlockEntities {
     public static final RegistrySupplier<BlockEntityType<MovingFanJetBlockEntity>> MOVING_FAN_JET = BLOCK_ENTITIES.register("moving_fan_jet", () -> BlockEntityType.Builder.of(MovingFanJetBlockEntity::new, Blocks.MOVING_FAN_JET_BLOCK.get()).build(null));
 
 
+    public static final RegistrySupplier<BlockEntityType<RollCurtainBlockEntity>> ROLL_CURTAIN =
+            BLOCK_ENTITIES.register("roll_curtain",
+                    () -> BlockEntityType.Builder.of(
+                            RollCurtainBlockEntity::new,
+                            Blocks.ROLL_CURTAIN.get()
+                    ).build(null));
+
     public static final RegistrySupplier<BlockEntityType<WaterJetThinBlockEntity>> WATER_JET_THIN = BLOCK_ENTITIES.register("water_jet_thin", () -> BlockEntityType.Builder.of(WaterJetThinBlockEntity::new, Blocks.WATER_JET_THIN_BLOCK.get()).build(null));
     public static final RegistrySupplier<BlockEntityType<SpinnerBlockEntity>> SPINNER = BLOCK_ENTITIES.register("spinner", () -> BlockEntityType.Builder.of(SpinnerBlockEntity::new, Blocks.SPINNER_BLOCK.get()).build(null));
     public static final RegistrySupplier<BlockEntityType<OrganPipesBlockEntity>> ORGANPIPES = BLOCK_ENTITIES.register("organpipes", () -> BlockEntityType.Builder.of(OrganPipesBlockEntity::new, Blocks.ORGANPIPES_BLOCK.get()).build(null));
@@ -196,6 +203,7 @@ public class BlockEntities {
                     Blocks.FIREWORK_DAYTIME_POWDER_BLUE_BLOCK.get(),
                     Blocks.FIREWORK_DAYTIME_POWDER_RAINBOW_BLOCK.get(),
                     Blocks.FIREWORK_SILVER_JET_BLOCK.get(),
+                    Blocks.FIREWORK_AIRBURSTS_BLOCK.get(),
                     Blocks.FIREWORK_MORTAR_HIT_BLOCK.get(),
                     Blocks.FIREWORK_FLAME_PROJECTOR_BLOCK.get()
 

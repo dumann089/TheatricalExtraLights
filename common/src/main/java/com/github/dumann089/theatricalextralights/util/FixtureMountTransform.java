@@ -14,10 +14,8 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 public final class FixtureMountTransform {
-
     public static final float MAX_OFFSET = 2.5f;
     public static final float MAX_ANGLE = 180f;
-
     public static final float CSC_MOUNT_DROP = 0.25f;
 
     private FixtureMountTransform() {
@@ -37,19 +35,17 @@ public final class FixtureMountTransform {
         }
 
         if (mountable.hasMountTransform()) {
-            float offsetX = mountable.getMountOffsetX();
-            float offsetY = mountable.getMountOffsetY();
-            float offsetZ = mountable.getMountOffsetZ();
+            poseStack.translate(0.5F, 0.5F, 0.5F);
+            poseStack.translate(
+                    mountable.getMountOffsetX(),
+                    mountable.getMountOffsetY(),
+                    mountable.getMountOffsetZ()
+            );
 
             float yaw = mountable.getMountYaw();
             float pitch = mountable.getMountPitch();
             float roll = mountable.getMountRoll();
 
-            // Move the fixture to its configured offset first.
-            poseStack.translate(0.5F, 0.5F, 0.5F);
-            poseStack.translate(offsetX, offsetY, offsetZ);
-
-            // Rotate around the fixture's displaced center.
             if (yaw != 0.0F) {
                 poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
             }
@@ -76,21 +72,14 @@ public final class FixtureMountTransform {
                 .orElse(false);
     }
 
-    /**
-     * World-space point after the same mount transform used for rendering.
-     */
     public static Vec3 transformWorldPoint(
             ExtraLightsLightBlockEntity mountable,
             BlockPos pos,
             Vec3 worldPoint
     ) {
-        if (!mountable.hasMountTransform()) {
-            return worldPoint;
-        }
-
         Matrix4f matrix = buildMatrix(mountable);
 
-        Vector4f vector = matrix.transform(new Vector4f(
+        Vector4f transformed = matrix.transform(new Vector4f(
                 (float) (worldPoint.x - pos.getX()),
                 (float) (worldPoint.y - pos.getY()),
                 (float) (worldPoint.z - pos.getZ()),
@@ -98,26 +87,19 @@ public final class FixtureMountTransform {
         ));
 
         return new Vec3(
-                pos.getX() + vector.x,
-                pos.getY() + vector.y,
-                pos.getZ() + vector.z
+                pos.getX() + transformed.x,
+                pos.getY() + transformed.y,
+                pos.getZ() + transformed.z
         );
     }
 
-    /**
-     * Direction after mount rotation (offsets ignored).
-     */
     public static Vector3f transformDirection(
             ExtraLightsLightBlockEntity mountable,
             Vector3f direction
     ) {
-        if (!mountable.hasMountTransform()) {
-            return direction;
-        }
-
         Matrix4f matrix = buildMatrix(mountable);
 
-        Vector4f vector = matrix.transform(new Vector4f(
+        Vector4f transformed = matrix.transform(new Vector4f(
                 direction.x,
                 direction.y,
                 direction.z,
@@ -125,9 +107,9 @@ public final class FixtureMountTransform {
         ));
 
         Vector3f result = new Vector3f(
-                vector.x,
-                vector.y,
-                vector.z
+                transformed.x,
+                transformed.y,
+                transformed.z
         );
 
         if (result.lengthSquared() > 1.0e-8f) {
@@ -140,16 +122,13 @@ public final class FixtureMountTransform {
     private static Matrix4f buildMatrix(ExtraLightsLightBlockEntity mountable) {
         Matrix4f matrix = new Matrix4f().identity();
 
-        // First move the pivot to the configured offset position.
         matrix.translate(0.5f, 0.5f, 0.5f);
-
         matrix.translate(
                 mountable.getMountOffsetX(),
                 mountable.getMountOffsetY(),
                 mountable.getMountOffsetZ()
         );
 
-        // Apply rotation around the displaced fixture center.
         float yaw = mountable.getMountYaw();
         float pitch = mountable.getMountPitch();
         float roll = mountable.getMountRoll();

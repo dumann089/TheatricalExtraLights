@@ -6,6 +6,7 @@ import com.github.dumann089.theatricalextralights.client.ModKeybinds;
 import com.github.dumann089.theatricalextralights.config.ConfigManager;
 import com.github.dumann089.theatricalextralights.config.TheatricalExtraLightsConfig;
 import com.github.dumann089.theatricalextralights.entities.ModEntities;
+import com.github.dumann089.theatricalextralights.net.RollCurtainNetwork;
 import com.github.dumann089.theatricalextralights.fixtures.Fixtures;
 import com.github.dumann089.theatricalextralights.firework.FireworkRocketTracker;
 import com.github.dumann089.theatricalextralights.items.FixtureTrackerItem;
@@ -23,6 +24,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
+import com.github.dumann089.theatricalextralights.net.RollCurtainTransitionNetwork;
 import org.slf4j.LoggerFactory;
 
 public class TheatricalExtraLights {
@@ -68,6 +70,8 @@ public class TheatricalExtraLights {
         FixtureTrackerItem.registerEvents();
         com.github.dumann089.theatricalextralights.util.FixtureTrackingRegistry.registerEvents();
         ModNetworking.register();
+        RollCurtainNetwork.register();
+        RollCurtainTransitionNetwork.register();
         com.github.dumann089.theatricalextralights.blockentities.VideoSwitcherBlockEntity.registerEvents();
     }
 }

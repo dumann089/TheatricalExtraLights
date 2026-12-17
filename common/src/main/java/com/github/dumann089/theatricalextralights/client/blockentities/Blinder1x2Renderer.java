@@ -3,6 +3,7 @@ package com.github.dumann089.theatricalextralights.client.blockentities;
 import com.github.dumann089.theatricalextralights.blockentities.Blinder1x2BlockEntity;
 import com.github.dumann089.theatricalextralights.util.FixtureMountTransform;
 import com.github.dumann089.theatricalextralights.client.BlinderRenderHelper;
+import com.github.dumann089.theatricalextralights.util.FixtureResizerController;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -93,6 +94,8 @@ public class Blinder1x2Renderer extends ExtraLightsRenderer<Blinder1x2BlockEntit
     @Override
     public void preparePoseStack(Blinder1x2BlockEntity blockEntity, PoseStack poseStack, Direction facing, float partialTicks, boolean isFlipped, BlockState blockState, boolean isHanging) {
         FixtureMountTransform.apply(poseStack, blockEntity);
+        FixtureResizerController.apply(poseStack, blockEntity);
+
         placeHead(blockEntity, poseStack, facing, blockState, isHanging);
         float[] pans = blockEntity.getFixture().getPanRotationPosition();
         poseStack.translate(pans[0], pans[1], pans[2]);

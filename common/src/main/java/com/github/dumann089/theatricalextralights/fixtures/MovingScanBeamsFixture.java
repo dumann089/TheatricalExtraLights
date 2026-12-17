@@ -27,15 +27,16 @@ public class MovingScanBeamsFixture extends Fixture {
                     .addSlot(SharedSlots.FOCUS) // Prism Zoom
                     .addSlot(SharedSlots.FOCUS), // Prism Rotation
             FramingShutterChannels.PERSONALITY_19CH,
-            ProfileHeadChannels.PERSONALITY_PROFILE
+            ProfileHeadChannels.PERSONALITY_PROFILE,
+            ColorWheelHeadChannels.PERSONALITY_9CH
     );
 
     private static final ResourceLocation TILT_MODEL = new ResourceLocation(TheatricalExtraLights.MOD_ID, "block/moving_scan/moving_scan_tilt");
     private static final ResourceLocation PAN_MODEL = new ResourceLocation(TheatricalExtraLights.MOD_ID, "block/moving_scan/moving_scan_pan");
     private static final ResourceLocation STATIC_MODEL = new ResourceLocation(TheatricalExtraLights.MOD_ID, "block/moving_scan/moving_scan_static");
 
-    private final float[] tiltRotation = new float[]{0.5F, 1.25F, .46875F};
-    private final float[] panRotation = new float[]{0.5F, 1.375F, .59375F};
+    private final float[] tiltRotation = new float[]{0.5F, 1.25F, 0.531F};
+    private final float[] panRotation = new float[]{0.5F, 1.56F, 0.531F};
 //    private final float[] beamStartPosition = new float[]{0.5F, 1.875F, 0.4375F};
 
 

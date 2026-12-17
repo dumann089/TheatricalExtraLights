@@ -162,6 +162,13 @@ public class TheatricalExtraLightsClient {
         BlockEntityRendererRegistry.register(BlockEntities.MINI_SCAN_GOBO.get(), MiniScanGobosRenderer::new);
         BlockEntityRendererRegistry.register(BlockEntities.MINI_SPOT_GOBO.get(), MiniSpotGobosRenderer::new);
         BlockEntityRendererRegistry.register(BlockEntities.DWT_PANEL.get(), DWTPanelRenderer::new);
+        BlockEntityRendererRegistry.register(BlockEntities.FIREWORK_LAUNCHER.get(), FireworkLauncherRenderer::new);
+        BlockEntityRendererRegistry.register(BlockEntities.FIREWORK_LAUNCHER.get(), FireworkLauncherRenderer::new);
+
+        BlockEntityRendererRegistry.register(
+                BlockEntities.ROLL_CURTAIN.get(),
+                RollCurtainRenderer::new
+        );
 
 
         BlockEntityRendererRegistry.register(BlockEntities.CONFETTI_CANNON.get(), ConfettiCannonRenderer::new);

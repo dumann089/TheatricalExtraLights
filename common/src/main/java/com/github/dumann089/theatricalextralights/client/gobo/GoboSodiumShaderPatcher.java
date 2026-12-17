@@ -141,6 +141,7 @@ public final class GoboSodiumShaderPatcher {
                 bool hasWheel = (featureFlags & 2) != 0;
                 bool hasShutters = (featureFlags & 4) != 0;
                 bool hasAnimation = (featureFlags & 8) != 0;
+                bool hasColorWheel = (featureFlags & 16) != 0;
                 float blurLod = clamp(featureData.y, 0.0, 4.0);
 
                 float distanceSquared = dot(fromLight, fromLight);
@@ -263,37 +264,45 @@ public final class GoboSodiumShaderPatcher {
                 float radialCore2 = radialCore * radialCore;
                 float opticalHotspot = radialCore2 * radialCore2;
                 float beamProfile = mix(0.78, 1.12, radialCore) + opticalHotspot * 0.13;
-
-                float angularSpread = clamp(p1.w * 2.0, 0.0, 1.0);
-                float fadeStartRatio = mix(0.90, 0.30, angularSpread);
-
                 float distanceFade = 1.0 - smoothstep(
-                        maxDistance * fadeStartRatio,
-                        maxDistance,
-                        forwardDistance
+                        maxDistance * 0.30, maxDistance, forwardDistance
                 );
-
                 float physicalFalloff = 1.0 / (
-                        1.0 + forwardDistance * forwardDistance * 0.00015
+                        1.0 + forwardDistance * forwardDistance * 0.0015
                 );
-
-                float spreadRadius = forwardDistance * max(p1.w, 0.0);
-                float spreadFalloff = 1.0 / (
-                        1.0 + spreadRadius * spreadRadius * 0.00075
-                );
-
                 float illumination = clamp(
-                        goboAlpha * edgeFade * distanceFade
-                        * physicalFalloff * spreadFalloff
+                        goboAlpha * edgeFade * distanceFade * physicalFalloff
                         * angleAttenuation * beamProfile * intensity
                         * GoboBrightness * vertexAlpha,
                         0.0,
                         1.0
                 );
-
                 vec3 effectiveAlbedo = max(albedo, vec3(0.012));
-                vec3 lightSpectrum = max(p4.rgb, vec3(0.0)) * max(goboColor, vec3(0.0));
-                return effectiveAlbedo * lightSpectrum * beamProfile * 1.85 * illumination;
+                vec3 fixtureSpectrum = max(p4.rgb, vec3(0.0));
+                if (hasColorWheel) {
+                    vec4 colorWheelA = texelFetch(GoboData, ivec2(13, projectorIndex), 0);
+                    vec4 colorWheelB = texelFetch(GoboData, ivec2(14, projectorIndex), 0);
+                    vec4 colorWheelGeometry = texelFetch(GoboData, ivec2(15, projectorIndex), 0);
+                    if (colorWheelA.a > 0.5) {
+                        vec3 filterColor = max(colorWheelA.rgb, vec3(0.0));
+                        if (colorWheelB.a > 0.5) {
+                            vec2 splitNormal = colorWheelGeometry.xy;
+                            float normalLength = length(splitNormal);
+                            splitNormal = normalLength > 0.00001
+                                    ? splitNormal / normalLength : vec2(1.0, 0.0);
+                            vec2 aperturePosition = vec2(u, v) * inverseRadius;
+                            float signedDistance = dot(aperturePosition, splitNormal)
+                                    - colorWheelGeometry.z;
+                            float feather = max(colorWheelGeometry.w * 0.5,
+                                    max(fwidth(signedDistance), 0.0001));
+                            float splitAmount = smoothstep(-feather, feather, signedDistance);
+                            filterColor = mix(filterColor, max(colorWheelB.rgb, vec3(0.0)), splitAmount);
+                        }
+                        fixtureSpectrum = filterColor;
+                    }
+                }
+                vec3 lightSpectrum = fixtureSpectrum * max(goboColor, vec3(0.0));
+                return effectiveAlbedo * lightSpectrum * illumination * 1.85;
             }
 
             vec3 goboDirectLighting(vec3 viewPosition, vec3 albedo, float vertexAlpha) {

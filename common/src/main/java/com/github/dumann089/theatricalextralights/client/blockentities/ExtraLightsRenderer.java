@@ -18,6 +18,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import com.github.dumann089.theatricalextralights.util.FixtureResizerController;
 
 /** Renderer Extra Lights sans faisceau parent Theatrical (évite clignotement à intensité max). */
 public abstract class ExtraLightsRenderer<T extends BaseLightBlockEntity> extends FixtureRenderer<T> {
@@ -31,6 +32,7 @@ public abstract class ExtraLightsRenderer<T extends BaseLightBlockEntity> extend
                        int packedLight, int packedOverlay) {
         poseStack.pushPose();
         FixtureMountTransform.apply(poseStack, blockEntity);
+        FixtureResizerController.apply(poseStack, blockEntity);
         VertexConsumer vertexConsumer = multiBufferSource.getBuffer(RenderType.cutout());
         BlockState blockState = blockEntity.getBlockState();
         boolean isFlipped = blockEntity.isUpsideDown();

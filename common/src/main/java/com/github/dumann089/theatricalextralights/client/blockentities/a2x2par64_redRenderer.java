@@ -4,6 +4,7 @@ import com.github.dumann089.theatricalextralights.blockentities.a2x2par64_redBlo
 import com.github.dumann089.theatricalextralights.util.FixtureMountTransform;
 import com.github.dumann089.theatricalextralights.blockentities.a2x2par64_warmBlockEntity;
 import com.github.dumann089.theatricalextralights.client.Beam2DRenderTypes;
+import com.github.dumann089.theatricalextralights.util.FixtureResizerController;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -160,6 +161,8 @@ public class a2x2par64_redRenderer extends ExtraLightsRenderer<a2x2par64_redBloc
     @Override
     public void preparePoseStack(a2x2par64_redBlockEntity blockEntity, PoseStack poseStack, Direction facing, float partialTicks, boolean isFlipped, BlockState blockState, boolean isHanging) {
         FixtureMountTransform.apply(poseStack, blockEntity);
+        FixtureResizerController.apply(poseStack, blockEntity);
+
         //#region Fixture Hanging
         poseStack.translate(0.5F, 0, .5F);
         if(isHanging){

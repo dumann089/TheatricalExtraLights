@@ -15,6 +15,8 @@ import org.lwjgl.opengl.GL12;
 import java.util.HashMap;
 import java.util.Map;
 
+import static net.minecraft.client.renderer.RenderStateShard.CULL;
+
 public class ModShaders {
     public static ShaderInstance goboProjectorShader;
     public static ShaderInstance volumetricBeamShader;
@@ -24,6 +26,7 @@ public class ModShaders {
     public static ShaderInstance flameVolumeShader;
     public static ShaderInstance flameHeatShader;
     public static ShaderInstance co2PlumeShader;
+    public static ShaderInstance beamTextureConeShader;
 
     public static float configDensity = 0.15f;
     public static float configMaxAlpha = 0.25f;
@@ -43,6 +46,30 @@ public class ModShaders {
 
     public static final RenderStateShard.ShaderStateShard CO2_PLUME_SHADER_STATE =
             new RenderStateShard.ShaderStateShard(() -> co2PlumeShader);
+
+    public static final RenderStateShard.ShaderStateShard TEXTURE_CONE_SHADER_STATE =
+            new RenderStateShard.ShaderStateShard(() -> beamTextureConeShader);
+
+
+    public static boolean canUseTextureCone() {
+        return beamTextureConeShader != null && !isIrisShaderpackActive();
+    }
+
+
+    protected static final RenderStateShard.CullStateShard FRONT_CULL = new RenderStateShard.CullStateShard(true) {
+        @Override
+        public void setupRenderState() {
+            super.setupRenderState();
+            org.lwjgl.opengl.GL11.glCullFace(org.lwjgl.opengl.GL11.GL_FRONT);
+        }
+
+        @Override
+        public void clearRenderState() {
+            org.lwjgl.opengl.GL11.glCullFace(org.lwjgl.opengl.GL11.GL_BACK);
+            super.clearRenderState();
+        }
+    };
+
 
     /** Alpha premultiplie : la fumee couvre ce qui est derriere elle. */
     public static final RenderStateShard.TransparencyStateShard PREMULTIPLIED_TRANSPARENCY =
@@ -132,13 +159,44 @@ public class ModShaders {
     private static final Map<ResourceLocation, RenderType> VOLUMETRIC_FALLBACK_CACHE = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> GOBO_FALLBACK_CACHE = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> RAYMARCH_TYPE_CACHE = new HashMap<>();
+    private static final Map<ResourceLocation, RenderType> TEXTURE_CONE_TYPE_CACHE = new HashMap<>();
 
     public static boolean isIrisShaderpackActive() {
         return IrisCompat.isShadersActive();
     }
 
     public static boolean canUseRaymarch() {
-        return beamRaymarchShader != null && !isIrisShaderpackActive();
+        boolean textureCone = com.github.dumann089.theatricalextralights.config.TheatricalExtraLightsConfig.isTextureConeEngine();
+
+        ShaderInstance shader = textureCone
+                ? beamTextureConeShader
+                : beamRaymarchShader;
+
+        return shader != null && !isIrisShaderpackActive();
+    }
+
+    public static RenderType getTextureConeRenderType(ResourceLocation texture) {
+        return TEXTURE_CONE_TYPE_CACHE.computeIfAbsent(texture, tex -> {
+            RenderType.CompositeState state = RenderType.CompositeState.builder()
+                    .setShaderState(TEXTURE_CONE_SHADER_STATE)
+                    .setTextureState(new RenderStateShard.TextureStateShard(tex, false, false))
+                    .setTransparencyState(PURE_ADDITIVE_TRANSPARENCY)
+                    .setDepthTestState(RenderStateShard.NO_DEPTH_TEST)
+                    .setCullState(FRONT_CULL) // <-- Cambiado de CULL a FRONT_CULL
+                    .setLightmapState(RenderStateShard.NO_LIGHTMAP)
+                    .setWriteMaskState(RenderStateShard.COLOR_WRITE)
+                    .createCompositeState(false);
+
+            return RenderType.create(
+                    "beam_texture_cone",
+                    DefaultVertexFormat.POSITION_COLOR_TEX,
+                    VertexFormat.Mode.QUADS,
+                    65536,
+                    false,
+                    true,
+                    state
+            );
+        });
     }
 
     /** Le laser realiste partage les prerequis du raymarch : shader charge, pas d'Iris. */
@@ -174,7 +232,7 @@ public class ModShaders {
                     .setTextureState(RenderStateShard.NO_TEXTURE)
                     .setTransparencyState(PREMULTIPLIED_TRANSPARENCY)
                     .setDepthTestState(RenderStateShard.NO_DEPTH_TEST)
-                    .setCullState(RenderStateShard.CULL)
+                    .setCullState(CULL)
                     .setLightmapState(RenderStateShard.NO_LIGHTMAP)
                     .setWriteMaskState(RenderStateShard.COLOR_WRITE)
                     .createCompositeState(false);
@@ -295,7 +353,7 @@ public class ModShaders {
                     )
                     .setTransparencyState(PURE_ADDITIVE_TRANSPARENCY)
                     .setDepthTestState(RenderStateShard.NO_DEPTH_TEST)
-                    .setCullState(RenderStateShard.CULL)
+                    .setCullState(CULL)
                     .setLightmapState(RenderStateShard.NO_LIGHTMAP)
                     .setWriteMaskState(RenderStateShard.COLOR_WRITE)
                     .createCompositeState(false);

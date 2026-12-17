@@ -60,6 +60,13 @@ public enum FireworkPreset {
             0xFFE39A,
             0xFFF0C2
     ),
+    AIRBURSTS(
+            "firework_airbursts",
+            "Airbursts",
+            BurstPatterns.Airbursts::new,
+            0xFFE39A,
+            0xFFF0C2
+    ),
     MINE_BLUE(
             "firework_mine_blue",
             "Blue Mine",

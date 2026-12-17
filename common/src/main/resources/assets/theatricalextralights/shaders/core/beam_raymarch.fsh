@@ -18,6 +18,16 @@ uniform sampler2D Sampler2;
 uniform float WheelTransition;
 
 uniform vec3 BeamColor;
+uniform float ColorWheelEnabled;
+uniform float ColorWheelSplit;
+uniform vec3 ColorWheelColorA;
+uniform vec3 ColorWheelColorB;
+uniform vec3 ColorWheelNextColorA;
+uniform vec3 ColorWheelNextColorB;
+uniform float ColorWheelBlend;
+uniform vec2 ColorWheelNormal;
+uniform float ColorWheelOffset;
+uniform float ColorWheelSeamWidth;
 uniform float TanHalfAngle;
 uniform float BeamLength;
 uniform float BaseRadius;
@@ -244,6 +254,51 @@ float henyeyGreenstein(float cosTheta, float g) {
 
     return (1.0 - g2) / (4.0 * PI * (denom * sqrt(denom)));
 }
+vec3 colorWheelTint(float u, float v, float radius) {
+    if (ColorWheelEnabled < 0.5) {
+        return vec3(1.0);
+    }
+
+    float blendAmount = clamp(ColorWheelBlend, 0.0, 1.0);
+    vec3 colorA = mix(
+            max(ColorWheelColorA, vec3(0.0)),
+            max(ColorWheelNextColorA, vec3(0.0)),
+            blendAmount
+    );
+
+    if (ColorWheelSplit < 0.5) {
+        return colorA;
+    }
+
+    vec3 colorB = mix(
+            max(ColorWheelColorB, vec3(0.0)),
+            max(ColorWheelNextColorB, vec3(0.0)),
+            blendAmount
+    );
+
+    vec2 normal = ColorWheelNormal;
+    float normalLength = length(normal);
+    normal = normalLength > 1.0e-5
+            ? normal / normalLength
+            : vec2(1.0, 0.0);
+
+    vec2 wheelPosition = vec2(u, v) / max(radius, 1.0e-4);
+    float signedDistance = dot(wheelPosition, normal) - ColorWheelOffset;
+
+    float antialias = max(fwidth(signedDistance), 1.0e-4);
+    float halfSeam = max(ColorWheelSeamWidth * 0.5, antialias);
+    float sideBlend = smoothstep(-halfSeam, halfSeam, signedDistance);
+    vec3 filteredColor = mix(colorA, colorB, sideBlend);
+
+    float seam = 1.0 - smoothstep(
+            halfSeam,
+            halfSeam + antialias * 1.5,
+            abs(signedDistance)
+    );
+
+    return filteredColor * (1.0 - seam * 0.12);
+}
+
 
 vec3 reconstructViewPos(vec2 uv, float depth) {
     vec4 clip = vec4(
@@ -819,7 +874,7 @@ void main() {
         float shadow = shadowFactor(wposS, lightW, VoxelCell * 0.5);
 
         vec3 radiance =
-            tint * rampTint * edgeU *
+            tint * rampTint * edgeU * colorWheelTint(u, v, radius) *
             (
                 Intensity *
                 falloff *

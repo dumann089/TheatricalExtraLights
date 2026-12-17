@@ -1,34 +1,36 @@
 {
-  "credit": "Codex",
-  "textures": {
-    "body_metal": "minecraft:block/iron_block",
-    "accent": "minecraft:block/red_concrete",
-    "particle": "minecraft:block/iron_block"
-  },
-  "elements": [
-    {
-      "from": [5, 4, 5],
-      "to": [11, 13, 11],
-      "faces": {
-        "north": { "uv": [5, 3, 11, 12], "texture": "#body_metal" },
-        "east":  { "uv": [5, 3, 11, 12], "texture": "#body_metal" },
-        "south": { "uv": [5, 3, 11, 12], "texture": "#body_metal" },
-        "west":  { "uv": [5, 3, 11, 12], "texture": "#body_metal" },
-        "up":    { "uv": [5, 5, 11, 11], "texture": "#body_metal" },
-        "down":  { "uv": [5, 5, 11, 11], "texture": "#body_metal" }
-      }
-    },
-    {
-      "from": [4, 13, 4],
-      "to": [12, 14, 12],
-      "faces": {
-        "north": { "uv": [4, 2, 12, 3], "texture": "#body_metal" },
-        "east":  { "uv": [4, 2, 12, 3], "texture": "#body_metal" },
-        "south": { "uv": [4, 2, 12, 3], "texture": "#body_metal" },
-        "west":  { "uv": [4, 2, 12, 3], "texture": "#body_metal" },
-        "up":    { "uv": [4, 4, 12, 12], "texture": "#accent" },
-        "down":  { "uv": [4, 4, 12, 12], "texture": "#body_metal" }
-      }
-    }
-  ]
+	"credit": "Codex",
+	"textures": {
+		"particle": "theatricalextralights:block/pyro_pots",
+		"body_metal": "theatricalextralights:block/pyro_pots",
+		"accent": "block/red_concrete"
+	},
+	"elements": [
+		{
+			"from": [7, 0, 7],
+			"to": [9, 4, 9],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, -0.25, 8]},
+			"faces": {
+				"north": {"uv": [0, 12.5, 7.5, 16], "texture": "#body_metal"},
+				"east": {"uv": [0, 12.5, 7.5, 16], "texture": "#body_metal"},
+				"south": {"uv": [0, 12.5, 7.5, 16], "texture": "#body_metal"},
+				"west": {"uv": [0, 12.5, 7.5, 16], "texture": "#body_metal"},
+				"up": {"uv": [0, 12.5, 7.5, 16], "texture": "#body_metal"},
+				"down": {"uv": [0, 12.5, 7.5, 16], "texture": "#body_metal"}
+			}
+		},
+		{
+			"from": [7, 4, 7],
+			"to": [9, 5, 9],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, -0.25, 8]},
+			"faces": {
+				"north": {"uv": [4, 2, 12, 3], "texture": "#accent"},
+				"east": {"uv": [4, 2, 12, 3], "texture": "#accent"},
+				"south": {"uv": [4, 2, 12, 3], "texture": "#accent"},
+				"west": {"uv": [4, 2, 12, 3], "texture": "#accent"},
+				"up": {"uv": [4, 4, 12, 12], "texture": "#accent"},
+				"down": {"uv": [0, 12.5, 7.5, 16], "texture": "#accent"}
+			}
+		}
+	]
 }

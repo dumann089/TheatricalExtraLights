@@ -7,6 +7,7 @@ import com.github.dumann089.theatricalextralights.config.TheatricalExtraLightsCo
 import com.github.dumann089.theatricalextralights.laser.LaserBeam;
 import com.github.dumann089.theatricalextralights.laser.LaserPattern;
 import com.github.dumann089.theatricalextralights.util.FixtureMountTransform;
+import com.github.dumann089.theatricalextralights.util.FixtureResizerController;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -758,6 +759,8 @@ public class LaserRenderer extends ExtraLightsRenderer<LaserBlockEntity> {
     @Override
     public void preparePoseStack(LaserBlockEntity blockEntity, PoseStack poseStack, Direction facing, float partialTicks, boolean isFlipped, BlockState blockState, boolean isHanging) {
         FixtureMountTransform.apply(poseStack, blockEntity);
+        FixtureResizerController.apply(poseStack, blockEntity);
+
         poseStack.translate(0.5F, 0, .5F);
         if (isHanging) {
             Direction hangDirection = blockState.getValue(HangableBlock.HANG_DIRECTION);

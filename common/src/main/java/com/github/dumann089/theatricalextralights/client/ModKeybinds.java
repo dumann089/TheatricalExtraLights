@@ -1,6 +1,9 @@
+
 package com.github.dumann089.theatricalextralights.client;
 
 import com.github.dumann089.theatricalextralights.client.gui.ExtraLightsSettingsScreen;
+import com.github.dumann089.theatricalextralights.client.gui.ShowManagerScreen;
+import com.github.dumann089.theatricalextralights.show.ShowRecorder;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.architectury.event.events.client.ClientTickEvent;
 import dev.architectury.registry.client.keymappings.KeyMappingRegistry;
@@ -16,7 +19,6 @@ public class ModKeybinds {
             "category.theatricalextralights"
     );
 
-    /** Zoom da câmera de broadcast pelo teclado (também dá zoom pela roda do mouse). Configuráveis em Controles. */
     public static final KeyMapping BROADCAST_ZOOM_IN = new KeyMapping(
             "key.theatricalextralights.broadcast_zoom_in",
             InputConstants.Type.KEYSYM,
@@ -31,24 +33,43 @@ public class ModKeybinds {
             "category.theatricalextralights"
     );
 
+    public static final KeyMapping SHOW_MANAGER = new KeyMapping(
+            "key.theatricalextralights.show_manager",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_K,
+            "category.theatricalextralights"
+    );
+
     private static boolean registered;
 
-    /**
-     * Idempotent : Forge l'appelle des la construction du mod (avant RegisterKeyMappingsEvent, sinon
-     * Architectury avertit « registered after event »), puis TheatricalExtraLightsClient.init() le
-     * rappelle sans effet.
-     */
     public static void register() {
-        if (registered) {
-            return;
-        }
+        if (registered) return;
         registered = true;
+
         KeyMappingRegistry.register(CONFIG_MENU);
         KeyMappingRegistry.register(BROADCAST_ZOOM_IN);
         KeyMappingRegistry.register(BROADCAST_ZOOM_OUT);
+        KeyMappingRegistry.register(SHOW_MANAGER);
+
         ClientTickEvent.CLIENT_POST.register(minecraft -> {
+            ShowRecorder.tick(minecraft);
+
             while (CONFIG_MENU.consumeClick()) {
-                minecraft.setScreen(new ExtraLightsSettingsScreen(minecraft.screen));
+                minecraft.setScreen(
+                        new ExtraLightsSettingsScreen(minecraft.screen)
+                );
+            }
+
+            while (SHOW_MANAGER.consumeClick()) {
+                if (minecraft.level == null || minecraft.player == null) {
+                    continue;
+                }
+
+                if (minecraft.screen instanceof ShowManagerScreen) {
+                    minecraft.setScreen(null);
+                } else {
+                    minecraft.setScreen(new ShowManagerScreen());
+                }
             }
         });
     }

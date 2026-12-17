@@ -164,6 +164,19 @@ public final class BlinderRenderHelper {
         int a = (int) (level * 255f);
         float lampRadius = Math.max(lamps.halfW(), lamps.halfH());
 
+        float fixtureScaleX = 1.0F;
+        float fixtureScaleY = 1.0F;
+
+        if (blockEntity instanceof com.github.dumann089.theatricalextralights.blockentities.ExtraLightsLightBlockEntity fixture) {
+            fixtureScaleX = fixture.getFixtureScaleX();
+            fixtureScaleY = fixture.getFixtureScaleY();
+        }
+
+        float glowLampRadius = Math.max(
+                lamps.halfW() * fixtureScaleX,
+                lamps.halfH() * fixtureScaleY
+        );
+
         // Axe de l'appareil et position de la rangee dans le repere camera.
         StrobeVisualEffects.Face array = lamps.array();
         PoseStack arrayWorld = new PoseStack();
@@ -233,15 +246,18 @@ public final class BlinderRenderHelper {
                 float lampHaze = lampWeights == null ? haze
                         : (float) Math.pow(lampLevel, HAZE_LEVEL_EXPONENT) * front;
                 StrobeVisualEffects.renderGlowDot(bufferSource, viewPose, camera, centre, hot,
-                        lampRadius * LAMP_DISC_RADIUS, lampLevel * front * lampShow);
+                        glowLampRadius * LAMP_DISC_RADIUS, lampLevel * front * lampShow);
                 StrobeVisualEffects.renderGlowDot(bufferSource, viewPose, camera, centre, color,
-                        lampRadius * LAMP_BLOOM_RADIUS, lampHaze * LAMP_BLOOM_STRENGTH * lampShow);
+                        glowLampRadius * LAMP_BLOOM_RADIUS, lampHaze * LAMP_BLOOM_STRENGTH * lampShow);
             }
         }
 
         Vector3f glareCentre = lamps == Lamps.STAGE_BLAZE
                 ? placeDiscAtLens(arrayCentre, forward) : placeDisc(arrayCentre, forward);
-        float arrayRadius = Math.max(array.halfW(), array.halfH());
+        float arrayRadius = Math.max(
+                array.halfW() * fixtureScaleX,
+                array.halfH() * fixtureScaleY
+        );
         float share = ARRAY_SHARE_ONE_LAMP + (ARRAY_SHARE_EIGHT_LAMPS - ARRAY_SHARE_ONE_LAMP)
                 * Math.min(1f, (lamps.count() - 1) / 7f);
         // L'eblouissement : la carrosserie disparait dans un pave blanc-chaud.

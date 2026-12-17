@@ -1,45 +1,32 @@
+
 package com.github.dumann089.theatricalextralights.blockentities;
 
+import com.github.dumann089.theatricalextralights.blockentities.interfaces.HasSafetyArm;
 import com.github.dumann089.theatricalextralights.blocks.FireworkLauncherBlock;
 import com.github.dumann089.theatricalextralights.entities.FireworkRocketEntity;
-import com.github.dumann089.theatricalextralights.blockentities.interfaces.HasSafetyArm;
 import com.github.dumann089.theatricalextralights.fixtures.Fixtures;
+import com.github.dumann089.theatricalextralights.firework.FireworkLaunchData;
 import com.github.dumann089.theatricalextralights.firework.FireworkPreset;
 import com.github.dumann089.theatricalextralights.firework.FireworkRocketTracker;
+import com.github.dumann089.theatricalextralights.util.BlockEntitySync;
 import dev.imabad.theatrical.api.Fixture;
 import dev.imabad.theatrical.api.dmx.DMXPersonality;
-import dev.imabad.theatrical.blockentities.light.BaseDMXConsumerLightBlockEntity;
-import dev.imabad.theatrical.blocks.light.BaseLightBlock;
 import dev.imabad.theatrical.fixtures.SharedSlots;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import com.github.dumann089.theatricalextralights.util.BlockEntitySync;
-
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Arrays;
 import java.util.List;
 
 public class FireworkLauncherBlockEntity extends ExtraLightsLightBlockEntity implements HasSafetyArm {
-
-    @Override
-    public boolean isArmed() {
-        return safetyArmed;
-    }
-
-    @Override
-    public void setArmed(boolean armed) {
-        applySafetyArm(armed);
-    }
     private static final List<DMXPersonality> PERSONALITIES = List.of(
             new DMXPersonality(3, "3-Channel Firework")
                     .addSlot(SharedSlots.INTENSITY)
@@ -56,8 +43,6 @@ public class FireworkLauncherBlockEntity extends ExtraLightsLightBlockEntity imp
     private static final float MAX_LAUNCH_POWER = 2.6f;
     private static final int MAX_LAUNCHES_PER_TICK = 6;
     private static final float MAX_ACCUMULATOR = 8.0f;
-    private static final double TUBE_LENGTH = 10.0 / 16.0;
-    private static final double TUBE_BASE_HEIGHT = 4.0 / 16.0;
 
     protected float fireAccumulator = 0.0f;
     protected int prevIntensity = 0;
@@ -74,6 +59,16 @@ public class FireworkLauncherBlockEntity extends ExtraLightsLightBlockEntity imp
         tilt = 0;
         pan = 0;
         focus = 0;
+    }
+
+    @Override
+    public boolean isArmed() {
+        return safetyArmed;
+    }
+
+    @Override
+    public void setArmed(boolean armed) {
+        applySafetyArm(armed);
     }
 
     public static <T extends net.minecraft.world.level.block.entity.BlockEntity> void tick(
@@ -107,11 +102,9 @@ public class FireworkLauncherBlockEntity extends ExtraLightsLightBlockEntity imp
             pendingOneShot = false;
         }
 
-
         if (getPreset().getPattern().isTriggerShot()) {
             return;
         }
-
 
         if (intensity < 2) {
             fireAccumulator = 0.0f;
@@ -119,7 +112,6 @@ public class FireworkLauncherBlockEntity extends ExtraLightsLightBlockEntity imp
         }
 
         fireAccumulator += getShotsPerSecond() / 20.0f;
-
         fireAccumulator = Math.min(fireAccumulator, MAX_ACCUMULATOR);
 
         while (fireAccumulator >= 1.0f && launchesThisTick < MAX_LAUNCHES_PER_TICK) {
@@ -135,58 +127,43 @@ public class FireworkLauncherBlockEntity extends ExtraLightsLightBlockEntity imp
         if (!FireworkRocketTracker.tryRegisterLaunch(serverLevel)) {
             return false;
         }
-        Vec3 spawn = getLaunchPosition();
-        Vec3 velocity = getLaunchVelocity();
+
+        FireworkLaunchData launchData = FireworkLaunchData.capture(this);
+
+        float launchSpeed = LAUNCH_SPEED
+                * launchData.getPowerMultiplier()
+                * getPreset().getPattern().getLaunchSpeedMultiplier();
+
+        Vec3 spawn = launchData.getLaunchPosition();
+        Vec3 velocity = launchData.createVelocity(launchSpeed, serverLevel.random);
+
         FireworkRocketEntity rocket = createRocket(serverLevel);
+        rocket.setLaunchData(launchData);
         rocket.moveTo(spawn.x, spawn.y, spawn.z, 0.0f, 0.0f);
         rocket.setDeltaMovement(velocity);
+
         if (!serverLevel.addFreshEntity(rocket)) {
             return false;
         }
+
         FireworkRocketTracker.registerLaunch(serverLevel);
-        serverLevel.playSound(null, spawn.x, spawn.y, spawn.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.BLOCKS, 0.9f, 0.9f + serverLevel.random.nextFloat() * 0.2f);
+
+        serverLevel.playSound(
+                null,
+                spawn.x,
+                spawn.y,
+                spawn.z,
+                SoundEvents.FIREWORK_ROCKET_LAUNCH,
+                SoundSource.BLOCKS,
+                0.9f,
+                0.9f + serverLevel.random.nextFloat() * 0.2f
+        );
+
         return true;
     }
 
     protected FireworkRocketEntity createRocket(ServerLevel serverLevel) {
         return new FireworkRocketEntity(serverLevel, getPreset(), worldPosition);
-    }
-
-    private Direction getLaunchFacing() {
-        return getBlockState().getValue(BaseLightBlock.FACING).getClockWise();
-    }
-
-    private Vec3 getLaunchPosition() {
-        Direction facing = getLaunchFacing();
-        float pitchRad = getPitchDegrees() * Mth.DEG_TO_RAD;
-        double tubeForward = TUBE_LENGTH * Math.cos(pitchRad);
-        double tubeUp = TUBE_LENGTH * Math.sin(pitchRad);
-
-        double x = worldPosition.getX() + 0.5 + facing.getStepX() * tubeForward;
-        double y = worldPosition.getY() + TUBE_BASE_HEIGHT + tubeUp;
-        double z = worldPosition.getZ() + 0.5 + facing.getStepZ() * tubeForward;
-        return new Vec3(x, y, z);
-    }
-
-    private Vec3 getLaunchVelocity() {
-        Direction facing = getLaunchFacing();
-        float yawRad = facing.toYRot() * Mth.DEG_TO_RAD;
-        float pitchRad = getPitchDegrees() * Mth.DEG_TO_RAD;
-        float launchSpeed = LAUNCH_SPEED * getLaunchPowerMultiplier() * getPreset().getPattern().getLaunchSpeedMultiplier();
-
-        double horizontal = Math.cos(pitchRad) * launchSpeed;
-        double x = -Mth.sin(yawRad) * horizontal;
-        double y = Mth.sin(pitchRad) * launchSpeed;
-        double z = Mth.cos(yawRad) * horizontal;
-
-        if (level != null) {
-            double driftX = (level.random.nextDouble() * 2.0 - 1.0) * 0.20;
-            double driftZ = (level.random.nextDouble() * 2.0 - 1.0) * 0.20;
-            x += driftX;
-            z += driftZ;
-        }
-
-        return new Vec3(x, y, z);
     }
 
     public float getPitchDegrees() {
@@ -203,6 +180,7 @@ public class FireworkLauncherBlockEntity extends ExtraLightsLightBlockEntity imp
         if (intensity < 2) {
             return 0.0f;
         }
+
         int clamped = Math.max(2, Math.min(255, intensity));
         return Mth.lerp((clamped - 2) / 253.0f, MIN_SHOTS_PER_SECOND, MAX_SHOTS_PER_SECOND);
     }
@@ -228,6 +206,7 @@ public class FireworkLauncherBlockEntity extends ExtraLightsLightBlockEntity imp
     public void consume(byte[] dmxValues) {
         int start = getChannelStart() > 0 ? getChannelStart() - 1 : 0;
         byte[] ourValues = Arrays.copyOfRange(dmxValues, start, start + getChannelCount());
+
         if (ourValues.length < 2) {
             return;
         }
@@ -237,15 +216,17 @@ public class FireworkLauncherBlockEntity extends ExtraLightsLightBlockEntity imp
         }
 
         int newIntensity = safetyArmed ? Byte.toUnsignedInt(ourValues[0]) : 0;
+
         if (prevIntensity == 0 && newIntensity > 0) {
             pendingOneShot = true;
         }
-        prevIntensity = newIntensity;
 
+        prevIntensity = newIntensity;
         intensity = newIntensity;
         tilt = Byte.toUnsignedInt(ourValues[1]);
         focus = ourValues.length >= 3 ? Byte.toUnsignedInt(ourValues[2]) : 0;
         pan = 0;
+
         red = (getPreset().getLaunchColor() >> 16) & 0xFF;
         green = (getPreset().getLaunchColor() >> 8) & 0xFF;
         blue = getPreset().getLaunchColor() & 0xFF;
@@ -253,6 +234,7 @@ public class FireworkLauncherBlockEntity extends ExtraLightsLightBlockEntity imp
         if (level != null) {
             BlockEntitySync.sendData(this);
         }
+
         setChanged();
     }
 

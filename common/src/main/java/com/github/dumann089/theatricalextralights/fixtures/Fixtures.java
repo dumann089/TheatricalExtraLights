@@ -24,6 +24,12 @@ public class Fixtures {
     public static final RegistrySupplier<Fixture> BEAM_7R =
             FIXTURES.register(new ResourceLocation(TheatricalExtraLights.MOD_ID, "beam_7r"), Beam7RFixture::new);
 
+    public static final RegistrySupplier<Fixture> ROLL_CURTAIN =
+            FIXTURES.register(
+                    new ResourceLocation(TheatricalExtraLights.MOD_ID, "roll_curtain"),
+                    RollCurtainFixture::new
+            );
+
     public static final RegistrySupplier<Fixture> LASER =
             FIXTURES.register(new ResourceLocation(TheatricalExtraLights.MOD_ID, "laser"), LaserFixture::new);
 
@@ -424,10 +430,16 @@ public class Fixtures {
             FIXTURES.register(new ResourceLocation(TheatricalExtraLights.MOD_ID, "firework_daytime_powder_blue"), () -> new FireworkLauncherFixture(FireworkPreset.BLUE_DAYTIME_POWDER));
     public static final RegistrySupplier<Fixture> FIREWORK_DAYTIME_POWDER_RAINBOW =
             FIXTURES.register(new ResourceLocation(TheatricalExtraLights.MOD_ID, "firework_daytime_powder_rainbow"), () -> new FireworkLauncherFixture(FireworkPreset.RAINBOW_DAYTIME_POWDER_FAN));
+
     public static final RegistrySupplier<Fixture> FIREWORK_SILVER_JET =
             FIXTURES.register(new ResourceLocation(TheatricalExtraLights.MOD_ID, "firework_silver_jet"), () -> new FireworkLauncherFixture(FireworkPreset.SILVER_JET));
+
+    public static final RegistrySupplier<Fixture> FIREWORK_AIRBURSTS =
+            FIXTURES.register(new ResourceLocation(TheatricalExtraLights.MOD_ID, "firework_airbursts"), () -> new FireworkLauncherFixture(FireworkPreset.AIRBURSTS));
+
     public static final RegistrySupplier<Fixture> FIREWORK_MORTAR_HIT =
             FIXTURES.register(new ResourceLocation(TheatricalExtraLights.MOD_ID, "firework_mortar_hit"), () -> new FireworkLauncherFixture(FireworkPreset.FIREWORK_MORTAR_HIT));
+
     public static final RegistrySupplier<Fixture> FIREWORK_FLAME_PROJECTOR =
             FIXTURES.register(new ResourceLocation(TheatricalExtraLights.MOD_ID, "firework_flame_projector"), () -> new FireworkLauncherFixture(FireworkPreset.FIREWORK_FLAME_PROJECTOR));
     public static final RegistrySupplier<Fixture> GERB_GOLD =
@@ -560,6 +572,7 @@ public class Fixtures {
             case BLUE_DAYTIME_POWDER -> FIREWORK_DAYTIME_POWDER_BLUE.get();
             case RAINBOW_DAYTIME_POWDER_FAN -> FIREWORK_DAYTIME_POWDER_RAINBOW.get();
             case SILVER_JET -> FIREWORK_SILVER_JET.get();
+            case AIRBURSTS -> FIREWORK_AIRBURSTS.get();
             case FIREWORK_MORTAR_HIT -> FIREWORK_MORTAR_HIT.get();
             case FIREWORK_FLAME_PROJECTOR -> FIREWORK_FLAME_PROJECTOR.get();
 
@@ -645,6 +658,7 @@ public class Fixtures {
             case BLUE_DAYTIME_POWDER -> FIREWORK_DAYTIME_POWDER_BLUE.getId();
             case RAINBOW_DAYTIME_POWDER_FAN -> FIREWORK_DAYTIME_POWDER_RAINBOW.getId();
             case SILVER_JET -> FIREWORK_SILVER_JET.getId();
+            case AIRBURSTS -> FIREWORK_AIRBURSTS.getId();
             case FIREWORK_MORTAR_HIT -> FIREWORK_MORTAR_HIT.getId();
             case FIREWORK_FLAME_PROJECTOR -> FIREWORK_FLAME_PROJECTOR.getId();
         };

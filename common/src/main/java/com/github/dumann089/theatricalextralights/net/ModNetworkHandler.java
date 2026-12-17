@@ -2,6 +2,7 @@ package com.github.dumann089.theatricalextralights.net;
 
 import dev.architectury.networking.NetworkChannel;
 import net.minecraft.resources.ResourceLocation;
+import com.github.dumann089.theatricalextralights.show.ShowPlaybackManager;
 
 public class ModNetworkHandler {
 
@@ -19,6 +20,12 @@ public class ModNetworkHandler {
                 SetGoboFieldAnglePacket::encode,
                 SetGoboFieldAnglePacket::decode,
                 SetGoboFieldAnglePacket::handle
+        );
+        CHANNEL.register(
+                SetFixtureScalePacket.class,
+                SetFixtureScalePacket::encode,
+                SetFixtureScalePacket::decode,
+                SetFixtureScalePacket::handle
         );
         CHANNEL.register(SetPersonalityPacket.class, SetPersonalityPacket::encode, SetPersonalityPacket::decode, SetPersonalityPacket::handle);
         CHANNEL.register(SetLaserSafetyPacket.class, SetLaserSafetyPacket::encode, SetLaserSafetyPacket::decode, SetLaserSafetyPacket::handle);
@@ -55,5 +62,14 @@ public class ModNetworkHandler {
         CHANNEL.register(BroadcastCameraSettingsPacket.class, BroadcastCameraSettingsPacket::encode, BroadcastCameraSettingsPacket::decode, BroadcastCameraSettingsPacket::handle);
         CHANNEL.register(CameraSyncControlPacket.class, CameraSyncControlPacket::encode, CameraSyncControlPacket::decode, CameraSyncControlPacket::handle);
         CHANNEL.register(CameraPlaybackPacket.class, CameraPlaybackPacket::encode, CameraPlaybackPacket::decode, CameraPlaybackPacket::handle);
+
+        CHANNEL.register(
+                ShowPlaybackPacket.class,
+                ShowPlaybackPacket::encode,
+                ShowPlaybackPacket::decode,
+                ShowPlaybackPacket::handle
+        );
+
+        ShowPlaybackManager.registerEvents();
     }
 }

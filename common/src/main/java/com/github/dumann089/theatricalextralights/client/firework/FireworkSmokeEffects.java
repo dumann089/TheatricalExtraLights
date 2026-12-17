@@ -1,15 +1,13 @@
+
 package com.github.dumann089.theatricalextralights.client.firework;
 
-import com.github.dumann089.theatricalextralights.blockentities.FireworkLauncherBlockEntity;
 import com.github.dumann089.theatricalextralights.config.TheatricalExtraLightsConfig;
+import com.github.dumann089.theatricalextralights.entities.FireworkRocketEntity;
 import com.github.dumann089.theatricalextralights.entities.MineRocketEntity;
 import com.github.dumann089.theatricalextralights.firework.FireworkRenderDistances;
-import com.github.dumann089.theatricalextralights.entities.FireworkRocketEntity;
 import com.github.dumann089.theatricalextralights.firework.Spark;
-import dev.imabad.theatrical.blocks.light.BaseLightBlock;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.core.Direction;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
@@ -21,11 +19,10 @@ import org.joml.Vector3f;
 public final class FireworkSmokeEffects {
     private static int budgetThisTick;
     private static long budgetTick = Long.MIN_VALUE;
-    private static int mortarSmokeBudget = 0;
+    private static int mortarSmokeBudget;
     private static int mineSmokeBudgetThisTick;
+
     private static final int MAX_MINE_SMOKE_PER_TICK = 1500;
-
-
     private static final int MAX_MORTAR_SMOKE_PARTICLES = 1500;
 
     private FireworkSmokeEffects() {
@@ -40,13 +37,20 @@ public final class FireworkSmokeEffects {
         }
     }
 
-    private static boolean canSpawnNearPlayer(double x, double y, double z, double maxRange) {
+    private static boolean canSpawnNearPlayer(
+            double x,
+            double y,
+            double z,
+            double maxRange
+    ) {
         if (Minecraft.getInstance().player == null) {
             return false;
         }
+
         double dx = x - Minecraft.getInstance().player.getX();
         double dy = y - Minecraft.getInstance().player.getY();
         double dz = z - Minecraft.getInstance().player.getZ();
+
         return dx * dx + dy * dy + dz * dz <= maxRange * maxRange;
     }
 
@@ -54,8 +58,23 @@ public final class FireworkSmokeEffects {
         if (!TheatricalExtraLightsConfig.isFireworkSmokeEnabled() || budgetThisTick <= 0) {
             return false;
         }
+
         budgetThisTick--;
         return true;
+    }
+
+    private static void addParticle(
+            FireworkRocketEntity rocket,
+            Level level,
+            net.minecraft.core.particles.ParticleOptions particle,
+            double x,
+            double y,
+            double z,
+            double vx,
+            double vy,
+            double vz
+    ) {
+        rocket.addEffectParticle(level, particle, x, y, z, vx, vy, vz);
     }
 
     public static void trySpawnFlightSmoke(
@@ -63,167 +82,245 @@ public final class FireworkSmokeEffects {
             RandomSource random,
             int flightLife
     ) {
-        if (!TheatricalExtraLightsConfig.isFireworkSmokeEnabled()) {
-            return;
-        }
-
-        if (flightLife % TheatricalExtraLightsConfig.getFireworkSmokeSpawnInterval() != 0) {
-            return;
-        }
-
-        if (!(rocket.level() instanceof ClientLevel level)) {
-            return;
-        }
-
-        if (!canSpawnNearPlayer(
-                rocket.getX(),
-                rocket.getY(),
-                rocket.getZ(),
-                FireworkRenderDistances.clientSmokeRange(0.6)
-        )) {
-            return;
-        }
-
-        boolean mineRocket = rocket instanceof MineRocketEntity;
-
-        if (mineRocket) {
-            if (!rocket.getPreset().getPattern().spawnsFlightSmoke() ||
-                    mineSmokeBudgetThisTick <= 0) {
+        rocket.runEffectGeneration(() -> {
+            if (!TheatricalExtraLightsConfig.isFireworkSmokeEnabled()) {
                 return;
             }
 
-            mineSmokeBudgetThisTick--;
-        } else {
-            if (budgetThisTick <= 0 ||
-                    !rocket.getPreset().getPattern().spawnsFlightSmoke() ||
-                    rocket.getPreset().getPattern().isDaytimePowder()) {
-                return;
-            }
-
-            budgetThisTick--;
-        }
-
-        double vx = rocket.getDeltaMovement().x * -0.04
-                + (random.nextDouble() - 0.5) * 0.01;
-
-        double vy = rocket.getDeltaMovement().y * -0.04 + 0.01;
-
-        double vz = rocket.getDeltaMovement().z * -0.04
-                + (random.nextDouble() - 0.5) * 0.01;
-
-        level.addParticle(
-                ParticleTypes.CAMPFIRE_COSY_SMOKE,
-                rocket.getX(),
-                rocket.getY(),
-                rocket.getZ(),
-                vx,
-                vy,
-                vz
-        );
-    }
-
-    public static void trySpawnPowderParticle(FireworkRocketEntity rocket, RandomSource random, int flightLife) {
-        if (!TheatricalExtraLightsConfig.isFireworkSmokeEnabled() || budgetThisTick <= 0) {
-            return;
-        }
-        if (!rocket.getPreset().getPattern().usesColoredPowderParticles()) {
-            return;
-        }
-        if (flightLife % TheatricalExtraLightsConfig.getFireworkSmokeSpawnInterval() != 0) {
-            return;
-        }
-        if (!(rocket.level() instanceof ClientLevel level)) {
-            return;
-        }
-        if (!canSpawnNearPlayer(rocket.getX(), rocket.getY(), rocket.getZ(), FireworkRenderDistances.clientSmokeRange(0.6))) {
-            return;
-        }
-
-        budgetThisTick--;
-        spawnColoredDust(level, rocket.getLaunchColor(), rocket.getX(), rocket.getY(), rocket.getZ(),
-                rocket.getDeltaMovement().x * -0.025 + (random.nextDouble() - 0.5) * 0.004,
-                rocket.getDeltaMovement().y * -0.015,
-                rocket.getDeltaMovement().z * -0.025 + (random.nextDouble() - 0.5) * 0.004,
-                0.55f + random.nextFloat() * 0.35f);
-    }
-
-    /** Phase 1 — white launch plume at the tube mouth. */
-    public static void trySpawnDaytimeLaunchPlume(FireworkRocketEntity rocket, RandomSource random, int flightLife) {
-        if (flightLife > 6 || flightLife % 2 != 0) {
-            return;
-        }
-        if (!(rocket.level() instanceof ClientLevel level)) {
-            return;
-        }
-        if (!canSpawnNearPlayer(rocket.getX(), rocket.getY(), rocket.getZ(), FireworkRenderDistances.clientSmokeRange(0.75))) {
-            return;
-        }
-        for (int i = 0; i < 3; i++) {
-            if (!consumeBudget()) {
-                return;
-            }
-            double spread = 0.12;
-            level.addParticle(
-                    ParticleTypes.CLOUD,
-                    rocket.getX() + (random.nextDouble() - 0.5) * spread,
-                    rocket.getY() + (random.nextDouble() - 0.5) * spread * 0.4,
-                    rocket.getZ() + (random.nextDouble() - 0.5) * spread,
-                    (random.nextDouble() - 0.5) * 0.04,
-                    0.06 + random.nextDouble() * 0.08,
-                    (random.nextDouble() - 0.5) * 0.04
+            int interval = Math.max(
+                    1,
+                    TheatricalExtraLightsConfig.getFireworkSmokeSpawnInterval()
             );
-        }
-        if (consumeBudget()) {
-            level.addParticle(
+
+            if (flightLife % interval != 0) {
+                return;
+            }
+
+            if (!(rocket.level() instanceof ClientLevel level)) {
+                return;
+            }
+
+            if (!canSpawnNearPlayer(
+                    rocket.getX(),
+                    rocket.getY(),
+                    rocket.getZ(),
+                    FireworkRenderDistances.clientSmokeRange(0.6)
+            )) {
+                return;
+            }
+
+            boolean mineRocket = rocket instanceof MineRocketEntity;
+
+            if (mineRocket) {
+                if (!rocket.getPreset().getPattern().spawnsFlightSmoke()
+                        || mineSmokeBudgetThisTick <= 0) {
+                    return;
+                }
+
+                mineSmokeBudgetThisTick--;
+            } else {
+                if (budgetThisTick <= 0
+                        || !rocket.getPreset().getPattern().spawnsFlightSmoke()
+                        || rocket.getPreset().getPattern().isDaytimePowder()) {
+                    return;
+                }
+
+                budgetThisTick--;
+            }
+
+            Vec3 movement = rocket.getDeltaMovement();
+
+            double vx = movement.x * -0.04
+                    + (random.nextDouble() - 0.5) * 0.01;
+
+            double vy = movement.y * -0.04 + 0.01;
+
+            double vz = movement.z * -0.04
+                    + (random.nextDouble() - 0.5) * 0.01;
+
+            addParticle(
+                    rocket,
+                    level,
                     ParticleTypes.CAMPFIRE_COSY_SMOKE,
                     rocket.getX(),
                     rocket.getY(),
                     rocket.getZ(),
-                    (random.nextDouble() - 0.5) * 0.02,
-                    0.12,
-                    (random.nextDouble() - 0.5) * 0.02
+                    vx,
+                    vy,
+                    vz
             );
-        }
+        });
     }
 
-    /** Phase 2 — thick colored smoke trail with turbulence during ascent. */
-    public static void trySpawnDaytimeFlightTrail(FireworkRocketEntity rocket, RandomSource random, int flightLife) {
-        if (!rocket.getPreset().getPattern().isDaytimePowder()) {
-            return;
-        }
-        if (flightLife % 2 != 0) {
-            return;
-        }
-        if (!(rocket.level() instanceof ClientLevel level)) {
-            return;
-        }
-        if (!canSpawnNearPlayer(rocket.getX(), rocket.getY(), rocket.getZ(), FireworkRenderDistances.clientSmokeRange(0.75))) {
-            return;
-        }
-
-        int[] palette = rocket.getColors();
-        int color = palette[Math.floorMod(flightLife, palette.length)];
-        for (int i = 0; i < 2; i++) {
-            if (!consumeBudget()) {
+    public static void trySpawnPowderParticle(
+            FireworkRocketEntity rocket,
+            RandomSource random,
+            int flightLife
+    ) {
+        rocket.runEffectGeneration(() -> {
+            if (!TheatricalExtraLightsConfig.isFireworkSmokeEnabled() || budgetThisTick <= 0) {
                 return;
             }
-            double turb = 0.08;
-            spawnDaytimePowderSpark(
-                    rocket,
-                    color,
-                    rocket.getX() + (random.nextDouble() - 0.5) * turb,
-                    rocket.getY() + (random.nextDouble() - 0.5) * turb * 0.35,
-                    rocket.getZ() + (random.nextDouble() - 0.5) * turb,
-                    rocket.getDeltaMovement().x * -0.03 + (random.nextDouble() - 0.5) * 0.03,
-                    rocket.getDeltaMovement().y * -0.02 + (random.nextDouble() - 0.5) * 0.02,
-                    rocket.getDeltaMovement().z * -0.03 + (random.nextDouble() - 0.5) * 0.03,
-                    0.55f + random.nextFloat() * 0.35f,
-                    14 + random.nextInt(10)
+
+            if (!rocket.getPreset().getPattern().usesColoredPowderParticles()) {
+                return;
+            }
+
+            int interval = Math.max(
+                    1,
+                    TheatricalExtraLightsConfig.getFireworkSmokeSpawnInterval()
             );
-        }
+
+            if (flightLife % interval != 0) {
+                return;
+            }
+
+            if (!(rocket.level() instanceof ClientLevel level)) {
+                return;
+            }
+
+            if (!canSpawnNearPlayer(
+                    rocket.getX(),
+                    rocket.getY(),
+                    rocket.getZ(),
+                    FireworkRenderDistances.clientSmokeRange(0.6)
+            )) {
+                return;
+            }
+
+            budgetThisTick--;
+
+            Vec3 movement = rocket.getDeltaMovement();
+
+            spawnColoredDust(
+                    rocket,
+                    level,
+                    rocket.getLaunchColor(),
+                    rocket.getX(),
+                    rocket.getY(),
+                    rocket.getZ(),
+                    movement.x * -0.025 + (random.nextDouble() - 0.5) * 0.004,
+                    movement.y * -0.015,
+                    movement.z * -0.025 + (random.nextDouble() - 0.5) * 0.004,
+                    0.55f + random.nextFloat() * 0.35f
+            );
+        });
     }
 
-    /** Phase 3 — Holi / color-burst cloud at apex. */
+    public static void trySpawnDaytimeLaunchPlume(
+            FireworkRocketEntity rocket,
+            RandomSource random,
+            int flightLife
+    ) {
+        rocket.runEffectGeneration(() -> {
+            if (flightLife > 6 || flightLife % 2 != 0) {
+                return;
+            }
+
+            if (!(rocket.level() instanceof ClientLevel level)) {
+                return;
+            }
+
+            if (!canSpawnNearPlayer(
+                    rocket.getX(),
+                    rocket.getY(),
+                    rocket.getZ(),
+                    FireworkRenderDistances.clientSmokeRange(0.75)
+            )) {
+                return;
+            }
+
+            for (int i = 0; i < 3; i++) {
+                if (!consumeBudget()) {
+                    return;
+                }
+
+                double spread = 0.12;
+
+                addParticle(
+                        rocket,
+                        level,
+                        ParticleTypes.CLOUD,
+                        rocket.getX() + (random.nextDouble() - 0.5) * spread,
+                        rocket.getY() + (random.nextDouble() - 0.5) * spread * 0.4,
+                        rocket.getZ() + (random.nextDouble() - 0.5) * spread,
+                        (random.nextDouble() - 0.5) * 0.04,
+                        0.06 + random.nextDouble() * 0.08,
+                        (random.nextDouble() - 0.5) * 0.04
+                );
+            }
+
+            if (consumeBudget()) {
+                addParticle(
+                        rocket,
+                        level,
+                        ParticleTypes.CAMPFIRE_COSY_SMOKE,
+                        rocket.getX(),
+                        rocket.getY(),
+                        rocket.getZ(),
+                        (random.nextDouble() - 0.5) * 0.02,
+                        0.12,
+                        (random.nextDouble() - 0.5) * 0.02
+                );
+            }
+        });
+    }
+
+    public static void trySpawnDaytimeFlightTrail(
+            FireworkRocketEntity rocket,
+            RandomSource random,
+            int flightLife
+    ) {
+        rocket.runEffectGeneration(() -> {
+            if (!rocket.getPreset().getPattern().isDaytimePowder()) {
+                return;
+            }
+
+            if (flightLife % 2 != 0) {
+                return;
+            }
+
+            if (!(rocket.level() instanceof ClientLevel)) {
+                return;
+            }
+
+            if (!canSpawnNearPlayer(
+                    rocket.getX(),
+                    rocket.getY(),
+                    rocket.getZ(),
+                    FireworkRenderDistances.clientSmokeRange(0.75)
+            )) {
+                return;
+            }
+
+            int[] palette = rocket.getColors();
+            int color = palette[Math.floorMod(flightLife, palette.length)];
+
+            Vec3 movement = rocket.getDeltaMovement();
+
+            for (int i = 0; i < 2; i++) {
+                if (!consumeBudget()) {
+                    return;
+                }
+
+                double turbulence = 0.08;
+
+                spawnDaytimePowderSpark(
+                        rocket,
+                        color,
+                        rocket.getX() + (random.nextDouble() - 0.5) * turbulence,
+                        rocket.getY() + (random.nextDouble() - 0.5) * turbulence * 0.35,
+                        rocket.getZ() + (random.nextDouble() - 0.5) * turbulence,
+                        movement.x * -0.03 + (random.nextDouble() - 0.5) * 0.03,
+                        movement.y * -0.02 + (random.nextDouble() - 0.5) * 0.02,
+                        movement.z * -0.03 + (random.nextDouble() - 0.5) * 0.03,
+                        0.55f + random.nextFloat() * 0.35f,
+                        14 + random.nextInt(10)
+                );
+            }
+        });
+    }
+
     public static void spawnDaytimeBurstParticles(
             FireworkRocketEntity rocket,
             RandomSource random,
@@ -233,41 +330,56 @@ public final class FireworkSmokeEffects {
             double originZ,
             int count
     ) {
-        if (!(rocket.level() instanceof ClientLevel level)) {
-            return;
-        }
-        if (!canSpawnNearPlayer(originX, originY, originZ, FireworkRenderDistances.effectiveClientRenderBlocks())) {
-            return;
-        }
-
-        for (int i = 0; i < count; i++) {
-            if (!consumeBudget()) {
+        rocket.runEffectGeneration(() -> {
+            if (!(rocket.level() instanceof ClientLevel)) {
                 return;
             }
-            double theta = random.nextDouble() * Math.PI * 2.0;
-            double cosPhi = random.nextDouble() * 0.75 + 0.05;
-            double sinPhi = Math.sqrt(Math.max(0.0, 1.0 - cosPhi * cosPhi));
-            double speed = 0.03 + random.nextDouble() * 0.10;
-            double vx = sinPhi * Math.cos(theta) * speed;
-            double vy = cosPhi * speed * 0.5 + 0.008;
-            double vz = sinPhi * Math.sin(theta) * speed;
-            int color = palette[random.nextInt(palette.length)];
-            spawnDaytimePowderSpark(
-                    rocket,
-                    color,
-                    originX + (random.nextDouble() - 0.5) * 0.08,
-                    originY + (random.nextDouble() - 0.5) * 0.08,
-                    originZ + (random.nextDouble() - 0.5) * 0.08,
-                    vx,
-                    vy,
-                    vz,
-                    0.22f + random.nextFloat() * 0.12f,
-                    18 + random.nextInt(10)
-            );
-        }
+
+            if (palette == null || palette.length == 0) {
+                return;
+            }
+
+            if (!canSpawnNearPlayer(
+                    originX,
+                    originY,
+                    originZ,
+                    FireworkRenderDistances.effectiveClientRenderBlocks()
+            )) {
+                return;
+            }
+
+            for (int i = 0; i < count; i++) {
+                if (!consumeBudget()) {
+                    return;
+                }
+
+                double theta = random.nextDouble() * Math.PI * 2.0;
+                double cosPhi = random.nextDouble() * 0.75 + 0.05;
+                double sinPhi = Math.sqrt(Math.max(0.0, 1.0 - cosPhi * cosPhi));
+                double speed = 0.03 + random.nextDouble() * 0.10;
+
+                double vx = sinPhi * Math.cos(theta) * speed;
+                double vy = cosPhi * speed * 0.5 + 0.008;
+                double vz = sinPhi * Math.sin(theta) * speed;
+
+                int color = palette[random.nextInt(palette.length)];
+
+                spawnDaytimePowderSpark(
+                        rocket,
+                        color,
+                        originX + (random.nextDouble() - 0.5) * 0.08,
+                        originY + (random.nextDouble() - 0.5) * 0.08,
+                        originZ + (random.nextDouble() - 0.5) * 0.08,
+                        vx,
+                        vy,
+                        vz,
+                        0.22f + random.nextFloat() * 0.12f,
+                        18 + random.nextInt(10)
+                );
+            }
+        });
     }
 
-    /** Phase 3 — ground fan / cone burst (rainbow powder fan). */
     public static void spawnDaytimeFanParticles(
             FireworkRocketEntity rocket,
             RandomSource random,
@@ -278,54 +390,80 @@ public final class FireworkSmokeEffects {
             double baseYaw,
             float spreadDegrees
     ) {
-        if (!(rocket.level() instanceof ClientLevel level)) {
-            return;
-        }
-        if (!canSpawnNearPlayer(originX, originY, originZ, FireworkRenderDistances.effectiveClientRenderBlocks())) {
-            return;
-        }
-
-        int streams = 32;
-        for (int stream = 0; stream < streams; stream++) {
-            if (!consumeBudget()) {
+        rocket.runEffectGeneration(() -> {
+            if (!(rocket.level() instanceof ClientLevel)) {
                 return;
             }
-            float yawOffset = (-spreadDegrees * 0.5f) + (spreadDegrees * stream / Math.max(1, streams - 1));
-            double yaw = baseYaw + Math.toRadians(yawOffset);
-            double pitch = Math.toRadians(28.0 + random.nextDouble() * 38.0);
-            double speed = 0.35 + random.nextDouble() * 0.45;
-            double horizontal = Math.cos(pitch) * speed;
-            double vx = -Math.sin(yaw) * horizontal;
-            double vy = Math.sin(pitch) * speed;
-            double vz = Math.cos(yaw) * horizontal;
 
-            int color = palette[Math.floorMod(stream, palette.length)];
-            spawnDaytimePowderSpark(
-                    rocket,
-                    color,
-                    originX + (random.nextDouble() - 0.5) * 0.1,
-                    originY + (random.nextDouble() - 0.5) * 0.05,
-                    originZ + (random.nextDouble() - 0.5) * 0.1,
-                    vx,
-                    vy,
-                    vz,
-                    0.75f + random.nextFloat() * 0.35f,
-                    45 + random.nextInt(25)
-            );
-        }
+            if (palette == null || palette.length == 0) {
+                return;
+            }
+
+            if (!canSpawnNearPlayer(
+                    originX,
+                    originY,
+                    originZ,
+                    FireworkRenderDistances.effectiveClientRenderBlocks()
+            )) {
+                return;
+            }
+
+            int streams = 32;
+
+            for (int stream = 0; stream < streams; stream++) {
+                if (!consumeBudget()) {
+                    return;
+                }
+
+                float yawOffset = -spreadDegrees * 0.5f
+                        + spreadDegrees * stream / Math.max(1, streams - 1);
+
+                double yaw = baseYaw + Math.toRadians(yawOffset);
+                double pitch = Math.toRadians(28.0 + random.nextDouble() * 38.0);
+                double speed = 0.35 + random.nextDouble() * 0.45;
+
+                double horizontal = Math.cos(pitch) * speed;
+                double vx = -Math.sin(yaw) * horizontal;
+                double vy = Math.sin(pitch) * speed;
+                double vz = Math.cos(yaw) * horizontal;
+
+                int color = palette[Math.floorMod(stream, palette.length)];
+
+                spawnDaytimePowderSpark(
+                        rocket,
+                        color,
+                        originX + (random.nextDouble() - 0.5) * 0.1,
+                        originY + (random.nextDouble() - 0.5) * 0.05,
+                        originZ + (random.nextDouble() - 0.5) * 0.1,
+                        vx,
+                        vy,
+                        vz,
+                        0.75f + random.nextFloat() * 0.35f,
+                        45 + random.nextInt(25)
+                );
+            }
+        });
     }
 
     private static void spawnDaytimePowderSpark(
             FireworkRocketEntity rocket,
             int color,
-            double x, double y, double z,
-            double vx, double vy, double vz,
+            double x,
+            double y,
+            double z,
+            double vx,
+            double vy,
+            double vz,
             float scale,
             int lifetime
     ) {
         rocket.addSpark(new Spark(
-                x, y, z,
-                vx, vy, vz,
+                x,
+                y,
+                z,
+                vx,
+                vy,
+                vz,
                 color,
                 scale,
                 lifetime,
@@ -338,333 +476,256 @@ public final class FireworkSmokeEffects {
     }
 
     private static void spawnColoredDust(
+            FireworkRocketEntity rocket,
             ClientLevel level,
             int color,
-            double x, double y, double z,
-            double vx, double vy, double vz,
+            double x,
+            double y,
+            double z,
+            double vx,
+            double vy,
+            double vz,
             float size
     ) {
-        float r = ((color >> 16) & 0xFF) / 255.0f;
-        float g = ((color >> 8) & 0xFF) / 255.0f;
-        float b = (color & 0xFF) / 255.0f;
-        DustParticleOptions dust = new DustParticleOptions(new Vector3f(r, g, b), size);
-        level.addParticle(dust, x, y, z, vx, vy, vz);
+        float red = ((color >> 16) & 0xFF) / 255.0f;
+        float green = ((color >> 8) & 0xFF) / 255.0f;
+        float blue = (color & 0xFF) / 255.0f;
+
+        DustParticleOptions dust = new DustParticleOptions(
+                new Vector3f(red, green, blue),
+                size
+        );
+
+        addParticle(rocket, level, dust, x, y, z, vx, vy, vz);
     }
 
-
-
-    //MORTAR HIT SMOKE
     public static void spawnMortarHit(
             FireworkRocketEntity rocket,
             RandomSource random
     ) {
-        if (!(rocket.level() instanceof ClientLevel level)) {
-            return;
-        }
-
-        if (!canSpawnNearPlayer(
-                rocket.getX(),
-                rocket.getY(),
-                rocket.getZ(),
-                160.0
-        )) {
-            return;
-        }
-
-        final double x = rocket.getX();
-        final double y = rocket.getY();
-        final double z = rocket.getZ();
-
-        final double columnHeight = 7.5;
-        final double columnRadius = 0.68;
-
-        final double mushroomRadius = 1.6;
-        final double mushroomHeight = 1.5;
-
-        final double spreadRandomness = 3.65;
-         //
-        // COLUMN
-       //
-        for (int i = 0; i < 40; i++) {
-
-            if (mortarSmokeBudget >= MAX_MORTAR_SMOKE_PARTICLES) {
-                break;
+        rocket.runEffectGeneration(() -> {
+            if (!(rocket.level() instanceof ClientLevel level)) {
+                return;
             }
 
-            mortarSmokeBudget++;
-
-            double h = random.nextDouble();
-
-            double theta = random.nextDouble() * Math.PI * 2.0;
-            double r = Math.sqrt(random.nextDouble()) *
-                    columnRadius *
-                    (1.0 + (random.nextDouble() - 0.5) * spreadRandomness);
-
-            level.addParticle(
-                    ParticleTypes.CAMPFIRE_SIGNAL_SMOKE,
-
-                    x + Math.cos(theta) * r,
-                    y + h * columnHeight,
-                    z + Math.sin(theta) * r,
-
-                    random.nextGaussian() * 0.023,
-                    0.025 + random.nextDouble() * 0.020,
-                    random.nextGaussian() * 0.023
-            );
-        }
-        //
-        // MUSHROOM
-        //
-        double topY = y + columnHeight;
-
-        for (int i = 0; i < 60; i++) {
-
-            if (mortarSmokeBudget >= MAX_MORTAR_SMOKE_PARTICLES) {
-                break;
+            if (!canSpawnNearPlayer(
+                    rocket.getX(),
+                    rocket.getY(),
+                    rocket.getZ(),
+                    160.0
+            )) {
+                return;
             }
 
-            mortarSmokeBudget++;
-            double yy = (random.nextDouble() * 2.0 - 1.0) * mushroomHeight;
-            double profile = 1.0 - Math.abs(yy) / mushroomHeight;
-            profile = Math.max(profile, 0.0);
-            profile = Math.pow(profile, 0.45);
+            double x = rocket.getX();
+            double y = rocket.getY();
+            double z = rocket.getZ();
 
-            double radius =
-                    profile *
-                            mushroomRadius *
-                            (0.75 + random.nextDouble() * 0.35) *
-                            (1.0 + (random.nextDouble() - 0.5) * spreadRandomness);
+            double columnHeight = 7.5;
+            double columnRadius = 0.68;
 
-            double theta = random.nextDouble() * Math.PI * 2.0;
+            double mushroomRadius = 1.6;
+            double mushroomHeight = 1.5;
+            double spreadRandomness = 3.65;
 
-            level.addParticle(
-                    ParticleTypes.CAMPFIRE_SIGNAL_SMOKE,
+            for (int i = 0; i < 40; i++) {
+                if (mortarSmokeBudget >= MAX_MORTAR_SMOKE_PARTICLES) {
+                    break;
+                }
 
-                    x + Math.cos(theta) * radius,
-                    topY + yy,
-                    z + Math.sin(theta) * radius,
+                mortarSmokeBudget++;
 
-                    random.nextGaussian() * 0.023,
-                    0.025 + random.nextDouble() * 0.020,
-                    random.nextGaussian() * 0.023
-            );
-        }
+                double h = random.nextDouble();
+                double theta = random.nextDouble() * Math.PI * 2.0;
+
+                double radius = Math.sqrt(random.nextDouble())
+                        * columnRadius
+                        * (1.0 + (random.nextDouble() - 0.5) * spreadRandomness);
+
+                addParticle(
+                        rocket,
+                        level,
+                        ParticleTypes.CAMPFIRE_SIGNAL_SMOKE,
+                        x + Math.cos(theta) * radius,
+                        y + h * columnHeight,
+                        z + Math.sin(theta) * radius,
+                        random.nextGaussian() * 0.023,
+                        0.025 + random.nextDouble() * 0.020,
+                        random.nextGaussian() * 0.023
+                );
+            }
+
+            double topY = y + columnHeight;
+
+            for (int i = 0; i < 60; i++) {
+                if (mortarSmokeBudget >= MAX_MORTAR_SMOKE_PARTICLES) {
+                    break;
+                }
+
+                mortarSmokeBudget++;
+
+                double yy = (random.nextDouble() * 2.0 - 1.0) * mushroomHeight;
+                double profile = 1.0 - Math.abs(yy) / mushroomHeight;
+
+                profile = Math.max(profile, 0.0);
+                profile = Math.pow(profile, 0.45);
+
+                double radius = profile
+                        * mushroomRadius
+                        * (0.75 + random.nextDouble() * 0.35)
+                        * (1.0 + (random.nextDouble() - 0.5) * spreadRandomness);
+
+                double theta = random.nextDouble() * Math.PI * 2.0;
+
+                addParticle(
+                        rocket,
+                        level,
+                        ParticleTypes.CAMPFIRE_SIGNAL_SMOKE,
+                        x + Math.cos(theta) * radius,
+                        topY + yy,
+                        z + Math.sin(theta) * radius,
+                        random.nextGaussian() * 0.023,
+                        0.025 + random.nextDouble() * 0.020,
+                        random.nextGaussian() * 0.023
+                );
+            }
+        });
     }
 
-
-
-
-
-
-
-
-
-    // MINE SMOKE
-    // MINE SMOKE
     public static void spawnMineSmoke(
             FireworkRocketEntity rocket,
             RandomSource random
     ) {
-        if (!(rocket.level() instanceof ClientLevel level)) {
-            return;
-        }
+        rocket.runEffectGeneration(() -> {
+            if (!(rocket.level() instanceof ClientLevel level)) {
+                return;
+            }
 
-        if (!canSpawnNearPlayer(
-                rocket.getX(),
-                rocket.getY(),
-                rocket.getZ(),
-                160.0
-        )) {
-            return;
-        }
+            if (!canSpawnNearPlayer(
+                    rocket.getX(),
+                    rocket.getY(),
+                    rocket.getZ(),
+                    160.0
+            )) {
+                return;
+            }
 
-        final double x = rocket.getX();
-        final double y = rocket.getY();
-        final double z = rocket.getZ();
+            Vec3 axis = rocket.getLaunchDirection().normalize();
+            Vec3 right = rocket.getLaunchRight().normalize();
+            Vec3 up = rocket.getLaunchUp().normalize();
 
-        /*
-         * CH2 = ONLY direction / inclination
-         * CH3 = ONLY height
-         */
-        float pitchDegrees = 90.0f;
-        float heightMultiplier = 8.5f;
+            float power = rocket.getLaunchPowerMultiplier();
 
-        Direction facing = Direction.NORTH;
+            float normalizedPower = Mth.clamp(
+                    (power - 0.7f) / (2.6f - 0.7f),
+                    0.0f,
+                    1.0f
+            );
 
-        if (level.getBlockEntity(rocket.getLauncherPos())
-                instanceof FireworkLauncherBlockEntity launcher) {
-
-            // CH2 ONLY: 0..180 degrees
-            pitchDegrees = launcher.getPitchDegrees();
-
-            // CH3 ONLY: 0.7..2.6 -> height multiplier
-            float power = launcher.getLaunchPowerMultiplier();
-
-            heightMultiplier = Mth.lerp(
-                    Mth.clamp(
-                            (power - 0.7f) / (2.6f - 0.7f),
-                            0.0f,
-                            1.0f
-                    ),
+            double heightMultiplier = Mth.lerp(
+                    normalizedPower,
                     0.70f,
                     1.80f
             );
 
-            if (level.getBlockState(rocket.getLauncherPos())
-                    .hasProperty(BaseLightBlock.FACING)) {
+            double x = rocket.getX();
+            double y = rocket.getY();
+            double z = rocket.getZ();
 
-                facing = level.getBlockState(rocket.getLauncherPos())
-                        .getValue(BaseLightBlock.FACING)
-                        .getClockWise();
-            }
-        }
+            double columnHeight = 8.5 * heightMultiplier;
+            double columnRadius = 0.68;
 
-        /*
-         * CH2 ONLY controls the inclination.
-         *
-         * 0   = horizontal
-         * 90  = vertical
-         * 180 = inverted
-         */
-        double pitch = pitchDegrees * Mth.DEG_TO_RAD;
+            double mushroomRadius = 1.1;
+            double mushroomHeight = 1.1;
 
-        double yaw = facing.toYRot() * Mth.DEG_TO_RAD;
+            double spreadRandomness = 7.65;
 
-        /*
-         * CENTRAL AXIS OF THE SMOKE
-         *
-         * The horizontal direction comes from the fixture's facing.
-         * The inclination comes ONLY from CH2.
-         */
-        Vec3 axis = new Vec3(
-                -Math.sin(yaw) * Math.cos(pitch),
-                Math.sin(pitch),
-                Math.cos(yaw) * Math.cos(pitch)
-        ).normalize();
+            Vec3 origin = new Vec3(x, y, z);
 
-        /*
-         * Basis perpendicular to the smoke axis.
-         */
-        Vec3 referenceUp = Math.abs(axis.y) < 0.99
-                ? new Vec3(0.0, 1.0, 0.0)
-                : new Vec3(1.0, 0.0, 0.0);
+            for (int i = 0; i < 20; i++) {
+                if (mortarSmokeBudget >= MAX_MORTAR_SMOKE_PARTICLES) {
+                    break;
+                }
 
-        Vec3 right = axis.cross(referenceUp).normalize();
-        Vec3 up = right.cross(axis).normalize();
+                mortarSmokeBudget++;
 
-        /*
-         * CH3 ONLY controls the HEIGHT.
-         */
-        final double columnHeight = 8.5 * heightMultiplier;
-        final double columnRadius = 0.68;
+                double h = random.nextDouble() * columnHeight;
+                double theta = random.nextDouble() * Math.PI * 2.0;
 
-        final double mushroomRadius = 1.1;
-        final double mushroomHeight = 1.1;
+                double radius = Math.sqrt(random.nextDouble())
+                        * columnRadius
+                        * (1.0 + (random.nextDouble() - 0.5) * spreadRandomness);
 
-        final double spreadRandomness = 7.65;
+                Vec3 radial = right.scale(Math.cos(theta) * radius)
+                        .add(up.scale(Math.sin(theta) * radius));
 
-        //
-        // COLUMN
-        //
-        for (int i = 0; i < 20; i++) {
+                Vec3 position = origin
+                        .add(axis.scale(h))
+                        .add(radial);
 
-            if (mortarSmokeBudget >= MAX_MORTAR_SMOKE_PARTICLES) {
-                break;
+                Vec3 drift = axis.scale(0.025 + random.nextDouble() * 0.020)
+                        .add(right.scale(random.nextGaussian() * 0.023))
+                        .add(up.scale(random.nextGaussian() * 0.023));
+
+                addParticle(
+                        rocket,
+                        level,
+                        ParticleTypes.CAMPFIRE_SIGNAL_SMOKE,
+                        position.x,
+                        position.y,
+                        position.z,
+                        drift.x,
+                        drift.y,
+                        drift.z
+                );
             }
 
-            mortarSmokeBudget++;
+            Vec3 top = origin.add(axis.scale(columnHeight));
 
-            double h = random.nextDouble() * columnHeight;
+            for (int i = 0; i < 20; i++) {
+                if (mortarSmokeBudget >= MAX_MORTAR_SMOKE_PARTICLES) {
+                    break;
+                }
 
-            double theta = random.nextDouble() * Math.PI * 2.0;
+                mortarSmokeBudget++;
 
-            double r = Math.sqrt(random.nextDouble())
-                    * columnRadius
-                    * (1.0 + (random.nextDouble() - 0.5) * spreadRandomness);
+                double yy = (random.nextDouble() * 2.0 - 1.0) * mushroomHeight;
+                double profile = 1.0 - Math.abs(yy) / mushroomHeight;
 
-            Vec3 radial = right.scale(Math.cos(theta) * r)
-                    .add(up.scale(Math.sin(theta) * r));
+                profile = Math.max(profile, 0.0);
+                profile = Math.pow(profile, 0.45);
 
-            Vec3 position = new Vec3(x, y, z)
-                    .add(axis.scale(h))
-                    .add(radial);
+                double radius = profile
+                        * mushroomRadius
+                        * (0.75 + random.nextDouble() * 0.35)
+                        * (1.0 + (random.nextDouble() - 0.5) * spreadRandomness);
 
-            Vec3 drift = axis.scale(
-                    0.025 + random.nextDouble() * 0.020
-            ).add(
-                    right.scale(random.nextGaussian() * 0.023)
-            ).add(
-                    up.scale(random.nextGaussian() * 0.023)
-            );
+                double theta = random.nextDouble() * Math.PI * 2.0;
 
-            level.addParticle(
-                    ParticleTypes.CAMPFIRE_SIGNAL_SMOKE,
-                    position.x,
-                    position.y,
-                    position.z,
-                    drift.x,
-                    drift.y,
-                    drift.z
-            );
-        }
+                Vec3 radial = right.scale(Math.cos(theta) * radius)
+                        .add(up.scale(Math.sin(theta) * radius));
 
-        //
-        // MUSHROOM
-        //
-        Vec3 top = new Vec3(x, y, z)
-                .add(axis.scale(columnHeight));
+                Vec3 position = top
+                        .add(axis.scale(yy))
+                        .add(radial);
 
-        for (int i = 0; i < 20; i++) {
+                Vec3 drift = axis.scale(0.025 + random.nextDouble() * 0.020)
+                        .add(right.scale(random.nextGaussian() * 0.023))
+                        .add(up.scale(random.nextGaussian() * 0.023));
 
-            if (mortarSmokeBudget >= MAX_MORTAR_SMOKE_PARTICLES) {
-                break;
+                addParticle(
+                        rocket,
+                        level,
+                        ParticleTypes.CAMPFIRE_SIGNAL_SMOKE,
+                        position.x,
+                        position.y,
+                        position.z,
+                        drift.x,
+                        drift.y,
+                        drift.z
+                );
             }
-
-            mortarSmokeBudget++;
-
-            double yy =
-                    (random.nextDouble() * 2.0 - 1.0)
-                            * mushroomHeight;
-
-            double profile =
-                    1.0 - Math.abs(yy) / mushroomHeight;
-
-            profile = Math.max(profile, 0.0);
-            profile = Math.pow(profile, 0.45);
-
-            double radius =
-                    profile
-                            * mushroomRadius
-                            * (0.75 + random.nextDouble() * 0.35)
-                            * (1.0 + (random.nextDouble() - 0.5) * spreadRandomness);
-
-            double theta = random.nextDouble() * Math.PI * 2.0;
-
-            Vec3 radial = right.scale(Math.cos(theta) * radius)
-                    .add(up.scale(Math.sin(theta) * radius));
-
-            Vec3 position = top
-                    .add(axis.scale(yy))
-                    .add(radial);
-
-            Vec3 drift = axis.scale(
-                    0.025 + random.nextDouble() * 0.020
-            ).add(
-                    right.scale(random.nextGaussian() * 0.023)
-            ).add(
-                    up.scale(random.nextGaussian() * 0.023)
-            );
-
-            level.addParticle(
-                    ParticleTypes.CAMPFIRE_SIGNAL_SMOKE,
-                    position.x,
-                    position.y,
-                    position.z,
-                    drift.x,
-                    drift.y,
-                    drift.z
-            );
-        }
+        });
     }
 
     public static void spawnCometSmoke(
@@ -673,52 +734,40 @@ public final class FireworkSmokeEffects {
             Vec3 direction,
             double speed
     ) {
-        Level level = rocket.level();
+        rocket.runEffectGeneration(() -> {
+            Level level = rocket.level();
 
-        Vec3 origin = new Vec3(
-                rocket.getX(),
-                rocket.getY(),
-                rocket.getZ()
-        );
-
-        /*
-         * Varias bocanadas a lo largo del inicio de la trayectoria.
-         */
-        for (int i = 0; i < 8; i++) {
-
-            double distance =
-                    i * (0.10 + random.nextDouble() * 0.08);
-
-            Vec3 pos =
-                    origin.add(
-                            direction.scale(distance)
-                    );
-
-            /*
-             * Mismo movimiento general que el comet,
-             * pero mucho más lento para que el humo
-             * vaya quedándose atrás.
-             */
-            Vec3 smokeVelocity =
-                    direction.scale(
-                            speed * (0.18 + random.nextDouble() * 0.08)
-                    );
-
-            smokeVelocity = smokeVelocity.add(
-                    (random.nextDouble() - 0.5) * 0.025,
-                    0.015 + random.nextDouble() * 0.02,
-                    (random.nextDouble() - 0.5) * 0.025
+            Vec3 origin = new Vec3(
+                    rocket.getX(),
+                    rocket.getY(),
+                    rocket.getZ()
             );
 
-            level.addParticle(
-                    ParticleTypes.SMOKE,
-                    pos.x,
-                    pos.y,
-                    pos.z,
-                    smokeVelocity.x,
-                    smokeVelocity.y,
-                    smokeVelocity.z
-            );
-        }
+            for (int i = 0; i < 8; i++) {
+                double distance = i * (0.10 + random.nextDouble() * 0.08);
+
+                Vec3 position = origin.add(direction.scale(distance));
+
+                Vec3 velocity = direction.scale(
+                        speed * (0.18 + random.nextDouble() * 0.08)
+                ).add(
+                        (random.nextDouble() - 0.5) * 0.025,
+                        0.015 + random.nextDouble() * 0.02,
+                        (random.nextDouble() - 0.5) * 0.025
+                );
+
+                addParticle(
+                        rocket,
+                        level,
+                        ParticleTypes.SMOKE,
+                        position.x,
+                        position.y,
+                        position.z,
+                        velocity.x,
+                        velocity.y,
+                        velocity.z
+                );
+            }
+        });
     }
 }

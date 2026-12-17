@@ -6,9 +6,7 @@ import com.github.dumann089.theatricalextralights.blockentities.interfaces.HasSa
 import com.github.dumann089.theatricalextralights.blockentities.interfaces.SmoothedLight;
 import com.github.dumann089.theatricalextralights.client.StrobeRenderHelper;
 import com.github.dumann089.theatricalextralights.compat.SupportCompat;
-import com.github.dumann089.theatricalextralights.util.FixtureMountTransform;
-import com.github.dumann089.theatricalextralights.util.FollowspotDmxHelper;
-import com.github.dumann089.theatricalextralights.util.TheatricalDmxFrameBridge;
+import com.github.dumann089.theatricalextralights.util.*;
 import dev.imabad.theatrical.blockentities.light.BaseDMXConsumerLightBlockEntity;
 import dev.imabad.theatrical.blocks.HangableBlock;
 import net.minecraft.core.BlockPos;
@@ -26,8 +24,12 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import java.util.Optional;
 import java.util.UUID;
-import com.github.dumann089.theatricalextralights.util.FixtureTrackingRegistry;
-import com.github.dumann089.theatricalextralights.util.BlockEntitySync;
+
+import com.github.dumann089.theatricalextralights.blockentities.interfaces.HasColorWheel;
+import com.github.dumann089.theatricalextralights.fixtures.ColorWheelProfileValues;
+
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
 
 /**
  * Base DMX Extra Lights : préserve tous les prev* au sync client et les avance côté client
@@ -43,6 +45,10 @@ public abstract class ExtraLightsLightBlockEntity extends BaseDMXConsumerLightBl
     private float mountRoll;
     private static final float DEFAULT_GOBO_FIELD_ANGLE = 65.0F;
 
+    private float fixtureScaleX = 1.0F;
+    private float fixtureScaleY = 1.0F;
+    private float fixtureScaleZ = 1.0F;
+
     private float goboFieldAngle = DEFAULT_GOBO_FIELD_ANGLE;
 
     /**
@@ -54,6 +60,56 @@ public abstract class ExtraLightsLightBlockEntity extends BaseDMXConsumerLightBl
 
     protected ExtraLightsLightBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
+    }
+
+    public float getFixtureScaleX() {
+        return fixtureScaleX;
+    }
+
+    public float getFixtureScaleY() {
+        return fixtureScaleY;
+    }
+
+    public float getFixtureScaleZ() {
+        return fixtureScaleZ;
+    }
+
+    public boolean hasFixtureScale() {
+        return Math.abs(fixtureScaleX - 1.0F) > 0.0001F
+                || Math.abs(fixtureScaleY - 1.0F) > 0.0001F
+                || Math.abs(fixtureScaleZ - 1.0F) > 0.0001F;
+    }
+
+    public void setFixtureScale(float x, float y, float z) {
+        fixtureScaleX = FixtureResizerController.clampScale(x);
+        fixtureScaleY = FixtureResizerController.clampScale(y);
+        fixtureScaleZ = FixtureResizerController.clampScale(z);
+    }
+
+    public void resetFixtureScale() {
+        setFixtureScale(1.0F, 1.0F, 1.0F);
+    }
+
+    public void syncFixtureScaleToClients() {
+        if (level == null || level.isClientSide) {
+            return;
+        }
+
+        setChanged();
+        BlockEntitySync.sendData(this);
+    }
+
+
+    @Override
+    public float getIntensity() {
+        float value = super.getIntensity();
+        return value;
+    }
+
+    @Override
+    public int getPrevIntensity() {
+        int value = super.getPrevIntensity();
+        return value;
     }
 
     /** Applique l'armement : serveur = persiste + sync ; client = mise a jour locale. */
@@ -97,6 +153,69 @@ public abstract class ExtraLightsLightBlockEntity extends BaseDMXConsumerLightBl
         } else if (level != null) {
             StrobeRenderHelper.markSectionDirty(getBlockPos());
         }
+    }
+
+    protected final boolean consumeColorWheel9Channel(
+            byte[] values,
+            int slotCount,
+            IntSupplier currentGobo,
+            IntConsumer setGobo,
+            IntSupplier currentZoom,
+            IntConsumer setZoom,
+            IntSupplier currentRotation,
+            IntConsumer setRotation,
+            boolean additionalChanged
+    ) {
+        if (values == null || values.length < 9) {
+            return false;
+        }
+
+        ColorWheelProfileValues decoded =
+                ColorWheelProfileValues.decode(values, slotCount);
+
+        int oldIntensity = intensity;
+        int oldRed = red;
+        int oldGreen = green;
+        int oldBlue = blue;
+        int oldFocus = focus;
+        int oldPan = pan;
+        int oldTilt = tilt;
+
+        int oldGobo = currentGobo.getAsInt();
+        int oldZoom = currentZoom.getAsInt();
+        int oldRotation = currentRotation.getAsInt();
+
+        boolean prevAdvanced = beginDmxUpdate();
+
+        intensity = decoded.dimmer();
+
+        // In 9-channel mode these fields hold ColorWheel and Shutter/Strobe DMX.
+        red = decoded.colorWheel();
+        green = decoded.shutterStrobe();
+        blue = 255;
+
+        focus = decoded.focus();
+        pan = decoded.pan();
+        tilt = decoded.tilt();
+
+        setGobo.accept(decoded.gobo());
+        setZoom.accept(decoded.zoom());
+        setRotation.accept(decoded.goboRotation());
+
+        boolean changed = additionalChanged
+                || intensity != oldIntensity
+                || red != oldRed
+                || green != oldGreen
+                || blue != oldBlue
+                || focus != oldFocus
+                || pan != oldPan
+                || tilt != oldTilt
+                || decoded.gobo() != oldGobo
+                || decoded.zoom() != oldZoom
+                || decoded.goboRotation() != oldRotation;
+
+        finishDmxUpdate(changed, prevAdvanced);
+        return true;
     }
 
     /**
@@ -164,6 +283,10 @@ public abstract class ExtraLightsLightBlockEntity extends BaseDMXConsumerLightBl
     public int getDisplayColour(float partialTicks) {
         if (this instanceof SmoothedLight smoothed) {
             return smoothed.getSmoothedColour(partialTicks);
+        }
+        if (this instanceof HasColorWheel wheel
+                && wheel.isColorWheelPersonalityActive()) {
+            return 0xFFFFFF;
         }
         return getColour();
     }
@@ -667,6 +790,7 @@ public abstract class ExtraLightsLightBlockEntity extends BaseDMXConsumerLightBl
     public CompoundTag getUpdateTag() {
         CompoundTag tag = super.getUpdateTag();
         writeMountTransform(tag);
+        FixtureResizerController.writeNbt(tag, this);
         tag.putFloat("GoboFieldAngle", goboFieldAngle);
         return tag;
     }
@@ -684,6 +808,7 @@ public abstract class ExtraLightsLightBlockEntity extends BaseDMXConsumerLightBl
         tag.putInt("prevFocus", prevFocus);
         tag.putFloat("GoboFieldAngle", goboFieldAngle);
         writeMountTransform(tag);
+        FixtureResizerController.writeNbt(tag, this);
         if (trackedEntity != null) {
             tag.putUUID("TrackedEntity", trackedEntity);
         }
@@ -756,6 +881,7 @@ public abstract class ExtraLightsLightBlockEntity extends BaseDMXConsumerLightBl
         prevBlue = savedPrevBlue;
 
         readMountTransform(tag);
+        FixtureResizerController.readNbt(tag, this);
         trackedEntity = tag.hasUUID("TrackedEntity")
                 ? tag.getUUID("TrackedEntity")
                 : null;

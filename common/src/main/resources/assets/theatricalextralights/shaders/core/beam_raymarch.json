@@ -20,6 +20,48 @@
     { "name": "Sampler5" }
   ],
   "uniforms": [
+    {
+      "name": "ColorWheelEnabled",
+      "type": "float",
+      "count": 1,
+      "values": [0.0]
+    },
+    {
+      "name": "ColorWheelSplit",
+      "type": "float",
+      "count": 1,
+      "values": [0.0]
+    },
+    {
+      "name": "ColorWheelColorA",
+      "type": "float",
+      "count": 3,
+      "values": [1.0, 1.0, 1.0]
+    },
+    {
+      "name": "ColorWheelColorB",
+      "type": "float",
+      "count": 3,
+      "values": [1.0, 1.0, 1.0]
+    },
+    {
+      "name": "ColorWheelNormal",
+      "type": "float",
+      "count": 2,
+      "values": [1.0, 0.0]
+    },
+    {
+      "name": "ColorWheelOffset",
+      "type": "float",
+      "count": 1,
+      "values": [0.0]
+    },
+    {
+      "name": "ColorWheelSeamWidth",
+      "type": "float",
+      "count": 1,
+      "values": [0.008]
+    },
     { "name": "ColorRamp", "type": "float", "count": 1, "values": [0.0] },
     { "name": "ShadowEnabled", "type": "float", "count": 1, "values": [0.0] },
     { "name": "VoxelOrigin", "type": "float", "count": 3, "values": [0.0, 0.0, 0.0] },

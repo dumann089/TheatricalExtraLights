@@ -253,6 +253,15 @@ public class TheatricalExtraLightsConfig {
         return INSTANCE.raymarchQuality != null ? INSTANCE.raymarchQuality : "HIGH";
     }
 
+    public static boolean isBillboard2DEngine() {
+        return INSTANCE.volumetricEngine != null
+                && "BILLBOARD_2D".equalsIgnoreCase(INSTANCE.volumetricEngine.trim());
+    }
+
+    public static boolean isTextureConeEngine() {
+        return "TEXTURE_CONE".equalsIgnoreCase(getVolumetricEngine().trim());
+    }
+
     public static int getRaymarchSteps() {
         String q = getRaymarchQuality().trim().toUpperCase();
         return switch (q) {
@@ -300,7 +309,14 @@ public class TheatricalExtraLightsConfig {
     }
 
     public static void setVolumetricEngine(String value) {
-        INSTANCE.volumetricEngine = "LEGACY_SLICES".equalsIgnoreCase(value) ? "LEGACY_SLICES" : "RAYMARCH";
+        String engine = value == null ? "" : value.trim();
+        if ("TEXTURE_CONE".equalsIgnoreCase(engine)) {
+            INSTANCE.volumetricEngine = "TEXTURE_CONE";
+        } else if ("LEGACY_SLICES".equalsIgnoreCase(engine)) {
+            INSTANCE.volumetricEngine = "LEGACY_SLICES";
+        } else {
+            INSTANCE.volumetricEngine = "RAYMARCH";
+        }
         save();
     }
 

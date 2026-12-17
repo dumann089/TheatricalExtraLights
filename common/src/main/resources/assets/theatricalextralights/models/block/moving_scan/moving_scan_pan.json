@@ -6,10 +6,48 @@
 	},
 	"elements": [
 		{
-			"name": "pan",
-			"from": [7, 24, 9],
-			"to": [9, 25, 10],
-			"rotation": {"angle": 0, "axis": "y", "origin": [8, 0, 8]},
+			"from": [7.5, 24, 8],
+			"to": [8.5, 25.5, 9],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 25, 8.5]},
+			"faces": {
+				"north": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"},
+				"east": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"},
+				"south": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"},
+				"west": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"},
+				"up": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"},
+				"down": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"}
+			}
+		},
+		{
+			"from": [4.5, 20, 8],
+			"to": [5, 24, 9],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 23.875, 8.5]},
+			"faces": {
+				"north": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"},
+				"east": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"},
+				"south": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"},
+				"west": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"},
+				"up": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"},
+				"down": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"}
+			}
+		},
+		{
+			"from": [5, 23.5, 8],
+			"to": [11, 24, 9],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 23.875, 8.5]},
+			"faces": {
+				"north": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"},
+				"east": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"},
+				"south": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"},
+				"west": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"},
+				"up": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"},
+				"down": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"}
+			}
+		},
+		{
+			"from": [11, 20, 8],
+			"to": [11.5, 24, 9],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 23.875, 8.5]},
 			"faces": {
 				"north": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"},
 				"east": {"uv": [0, 3.5, 4.5, 11], "texture": "#0"},
@@ -29,5 +67,20 @@
 			"translation": [0, 1, 0],
 			"scale": [0.35, 0.35, 0.35]
 		}
-	}
+	},
+	"groups": [
+		{
+			"name": "moving_scan_whole",
+			"origin": [8, 8, 8],
+			"color": 0,
+			"children": [
+				{
+					"name": "Pan",
+					"origin": [5.5, -0.5, 7],
+					"color": 0,
+					"children": [0, 1, 2, 3]
+				}
+			]
+		}
+	]
 }

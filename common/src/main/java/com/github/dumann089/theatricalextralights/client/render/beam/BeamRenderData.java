@@ -1,5 +1,7 @@
 package com.github.dumann089.theatricalextralights.client.render.beam;
 
+import com.github.dumann089.theatricalextralights.client.colorwheel.ColorWheelManager;
+import com.github.dumann089.theatricalextralights.client.colorwheel.ColorWheelSnapshot;
 import com.github.dumann089.theatricalextralights.util.FramingShutterState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -25,31 +27,85 @@ public record BeamRenderData(
         float widthScale,
         float heightScale,
         float baseRadius,
-        /** Etat des couteaux (null = pas de module ou lames sorties). */
         FramingShutterState.Snapshot shutters,
-        /** Roue d'animation devant la porte (null = hors faisceau). */
-        Animation animation
+        Animation animation,
+        ColorWheelSnapshot colorWheel
 ) {
-    /** Texture d'effet, orientation en degres et defilement en tuiles. */
+
     public record Animation(ResourceLocation texture, float angleDeg, float offset) {
         public int stateHash() {
-            return 31 * (31 * texture.hashCode() + Float.floatToIntBits(angleDeg)) + Float.floatToIntBits(offset);
+            int hash = texture != null ? texture.hashCode() : 0;
+            hash = 31 * hash + Float.floatToIntBits(angleDeg);
+            hash = 31 * hash + Float.floatToIntBits(offset);
+            return hash;
         }
     }
 
-    /** Constructeur avec couteaux, sans roue d'animation. */
+    public BeamRenderData {
+        if (colorWheel == null || !colorWheel.enabled()) {
+            ColorWheelSnapshot resolved = ColorWheelManager.getSnapshot(level, fixturePos, 0.0F);
+            colorWheel = resolved.enabled() ? resolved : ColorWheelSnapshot.DISABLED;
+        }
+        if (colorWheel.enabled()) {
+            color = colorWheel.colorA() & 0xFFFFFF;
+        } else {
+            color &= 0xFFFFFF;
+        }
+    }
+
     public BeamRenderData(
-            BlockPos fixturePos, Vec3 origin, Vec3 beamDir, Vec3 axisU, Vec3 axisV,
-            float zoomNorm, float scanLen, float tanHalfAngle, int color, float intensity,
-            ResourceLocation goboTexture, ResourceLocation nextGoboTexture, float goboRotation,
-            float wheelTransition, Level level, float widthScale, float heightScale, float baseRadius,
+            BlockPos fixturePos,
+            Vec3 origin,
+            Vec3 beamDir,
+            Vec3 axisU,
+            Vec3 axisV,
+            float zoomNorm,
+            float scanLen,
+            float tanHalfAngle,
+            int color,
+            float intensity,
+            ResourceLocation goboTexture,
+            ResourceLocation nextGoboTexture,
+            float goboRotation,
+            float wheelTransition,
+            Level level,
+            float widthScale,
+            float heightScale,
+            float baseRadius,
+            FramingShutterState.Snapshot shutters,
+            Animation animation
+    ) {
+        this(fixturePos, origin, beamDir, axisU, axisV, zoomNorm, scanLen, tanHalfAngle,
+                color, intensity, goboTexture, nextGoboTexture, goboRotation, wheelTransition,
+                level, widthScale, heightScale, baseRadius, shutters, animation, null);
+    }
+
+    public BeamRenderData(
+            BlockPos fixturePos,
+            Vec3 origin,
+            Vec3 beamDir,
+            Vec3 axisU,
+            Vec3 axisV,
+            float zoomNorm,
+            float scanLen,
+            float tanHalfAngle,
+            int color,
+            float intensity,
+            ResourceLocation goboTexture,
+            ResourceLocation nextGoboTexture,
+            float goboRotation,
+            float wheelTransition,
+            Level level,
+            float widthScale,
+            float heightScale,
+            float baseRadius,
             FramingShutterState.Snapshot shutters
     ) {
         this(fixturePos, origin, beamDir, axisU, axisV, zoomNorm, scanLen, tanHalfAngle,
                 color, intensity, goboTexture, nextGoboTexture, goboRotation, wheelTransition,
-                level, widthScale, heightScale, baseRadius, shutters, null);
+                level, widthScale, heightScale, baseRadius, shutters, null, null);
     }
-    /** Constructeur sans couteaux (compatibilite avec les renderers existants). */
+
     public BeamRenderData(
             BlockPos fixturePos,
             Vec3 origin,
@@ -72,10 +128,9 @@ public record BeamRenderData(
     ) {
         this(fixturePos, origin, beamDir, axisU, axisV, zoomNorm, scanLen, tanHalfAngle,
                 color, intensity, goboTexture, nextGoboTexture, goboRotation, wheelTransition,
-                level, widthScale, heightScale, baseRadius, null);
+                level, widthScale, heightScale, baseRadius, null, null, null);
     }
 
-    /** Constructor de compatibilidad actualizado */
     public BeamRenderData(
             BlockPos fixturePos,
             Vec3 origin,
@@ -93,24 +148,30 @@ public record BeamRenderData(
             float widthScale,
             float heightScale
     ) {
-        this(fixturePos, origin, beamDir, axisU, axisV,
-                zoomNorm, scanLen, tanHalfAngle,
-                color, intensity, goboTexture, goboTexture, goboRotation, 0.0f, level,
-                widthScale, heightScale, 0.05f, null);
+        this(fixturePos, origin, beamDir, axisU, axisV, zoomNorm, scanLen, tanHalfAngle,
+                color, intensity, goboTexture, goboTexture, goboRotation, 0.0F, level,
+                widthScale, heightScale, 0.05F, null, null, null);
     }
 
-    /** Copie avec l'etat couteaux fourni. */
     public BeamRenderData withShutters(FramingShutterState.Snapshot snapshot) {
         return new BeamRenderData(fixturePos, origin, beamDir, axisU, axisV, zoomNorm, scanLen,
                 tanHalfAngle, color, intensity, goboTexture, nextGoboTexture, goboRotation,
-                wheelTransition, level, widthScale, heightScale, baseRadius, snapshot, animation);
+                wheelTransition, level, widthScale, heightScale, baseRadius, snapshot,
+                animation, colorWheel);
     }
 
-    /** Copie avec la roue d'animation fournie. */
     public BeamRenderData withAnimation(Animation anim) {
         return new BeamRenderData(fixturePos, origin, beamDir, axisU, axisV, zoomNorm, scanLen,
                 tanHalfAngle, color, intensity, goboTexture, nextGoboTexture, goboRotation,
-                wheelTransition, level, widthScale, heightScale, baseRadius, shutters, anim);
+                wheelTransition, level, widthScale, heightScale, baseRadius, shutters,
+                anim, colorWheel);
+    }
+
+    public BeamRenderData withColorWheel(ColorWheelSnapshot snapshot) {
+        return new BeamRenderData(fixturePos, origin, beamDir, axisU, axisV, zoomNorm, scanLen,
+                tanHalfAngle, color, intensity, goboTexture, nextGoboTexture, goboRotation,
+                wheelTransition, level, widthScale, heightScale, baseRadius, shutters,
+                animation, snapshot);
     }
 
     public boolean hasAnimation() {
@@ -121,15 +182,19 @@ public record BeamRenderData(
         return shutters != null && shutters.isActive();
     }
 
+    public boolean hasColorWheel() {
+        return colorWheel != null && colorWheel.enabled();
+    }
+
     public int generateStateHash(int slices) {
         int hash = 17;
-        hash = 31 * hash + fixturePos.hashCode();
-        hash = 31 * hash + Float.floatToIntBits((float) origin.x);
-        hash = 31 * hash + Float.floatToIntBits((float) origin.y);
-        hash = 31 * hash + Float.floatToIntBits((float) origin.z);
-        hash = 31 * hash + Float.floatToIntBits((float) beamDir.x);
-        hash = 31 * hash + Float.floatToIntBits((float) beamDir.y);
-        hash = 31 * hash + Float.floatToIntBits((float) beamDir.z);
+        hash = 31 * hash + (fixturePos != null ? fixturePos.hashCode() : 0);
+        hash = 31 * hash + (origin != null ? Float.floatToIntBits((float) origin.x) : 0);
+        hash = 31 * hash + (origin != null ? Float.floatToIntBits((float) origin.y) : 0);
+        hash = 31 * hash + (origin != null ? Float.floatToIntBits((float) origin.z) : 0);
+        hash = 31 * hash + (beamDir != null ? Float.floatToIntBits((float) beamDir.x) : 0);
+        hash = 31 * hash + (beamDir != null ? Float.floatToIntBits((float) beamDir.y) : 0);
+        hash = 31 * hash + (beamDir != null ? Float.floatToIntBits((float) beamDir.z) : 0);
         hash = 31 * hash + Float.floatToIntBits(zoomNorm);
         hash = 31 * hash + Float.floatToIntBits(scanLen);
         hash = 31 * hash + Float.floatToIntBits(tanHalfAngle);
@@ -145,6 +210,19 @@ public record BeamRenderData(
         hash = 31 * hash + Float.floatToIntBits(baseRadius);
         hash = 31 * hash + (shutters != null ? shutters.stateHash() : 0);
         hash = 31 * hash + (animation != null ? animation.stateHash() : 0);
+        if (colorWheel != null) {
+            hash = 31 * hash + (colorWheel.enabled() ? 1 : 0);
+            hash = 31 * hash + (colorWheel.split() ? 1 : 0);
+            hash = 31 * hash + colorWheel.colorA();
+            hash = 31 * hash + colorWheel.colorB();
+            hash = 31 * hash + colorWheel.nextColorA();
+            hash = 31 * hash + colorWheel.nextColorB();
+            hash = 31 * hash + Float.floatToIntBits(colorWheel.blend());
+            hash = 31 * hash + Float.floatToIntBits(colorWheel.normalX());
+            hash = 31 * hash + Float.floatToIntBits(colorWheel.normalY());
+            hash = 31 * hash + Float.floatToIntBits(colorWheel.offset());
+            hash = 31 * hash + Float.floatToIntBits(colorWheel.seamWidth());
+        }
         return hash;
     }
 }

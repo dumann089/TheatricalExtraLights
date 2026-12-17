@@ -12,5 +12,7 @@ public enum TheatricalExtraLightsScreens {
     LED_FACADE,
     LASER,
     PYRO,
+    ROLL_CURTAIN,
+    FIXTURE_RESIZER,
     LASER_PROJECTOR;
 }

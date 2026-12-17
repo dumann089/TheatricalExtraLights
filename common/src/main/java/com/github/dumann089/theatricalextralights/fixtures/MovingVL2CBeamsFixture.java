@@ -9,6 +9,7 @@ import dev.imabad.theatrical.fixtures.SharedSlots;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
+import com.github.dumann089.theatricalextralights.fixtures.ColorWheelHeadChannels;
 
 import java.util.List;
 
@@ -28,8 +29,9 @@ public class MovingVL2CBeamsFixture extends Fixture {
                     .addSlot(SharedSlots.FOCUS) // Prism Zoom
                     .addSlot(SharedSlots.FOCUS), // Prism Rotation
             FramingShutterChannels.PERSONALITY_19CH,
-            ProfileHeadChannels.PERSONALITY_PROFILE
-    );
+            ProfileHeadChannels.PERSONALITY_PROFILE,
+            ColorWheelHeadChannels.PERSONALITY_9CH
+            );
 
     private static final ResourceLocation TILT_MODEL = new ResourceLocation(TheatricalExtraLights.MOD_ID, "block/moving_vl2c/moving_vl2c_tilt");
     private static final ResourceLocation PAN_MODEL = new ResourceLocation(TheatricalExtraLights.MOD_ID, "block/moving_vl2c/moving_vl2c_pan");

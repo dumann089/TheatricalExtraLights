@@ -7,7 +7,12 @@ import com.github.dumann089.theatricalextralights.client.render.beam.BeamSpotSta
 import com.github.dumann089.theatricalextralights.client.render.beam.VolumetricBeamRenderer;
 import com.github.dumann089.theatricalextralights.config.TheatricalExtraLightsConfig;
 import com.github.dumann089.theatricalextralights.util.FixtureMountTransform;
+import com.github.dumann089.theatricalextralights.util.FixtureResizerController;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.github.dumann089.theatricalextralights.blockentities.interfaces.HasColorWheel;
+import com.github.dumann089.theatricalextralights.client.colorwheel.ColorWheelSnapshot;
+import com.github.dumann089.theatricalextralights.client.colorwheel.ColorWheelManager;
+import com.github.dumann089.theatricalextralights.client.colorwheel.ColorWheelSnapshot;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.imabad.theatrical.compat.ModCompat;
 import net.minecraft.util.Mth;
@@ -55,6 +60,7 @@ public abstract class ExtraLightsFixtureRenderer<T extends BaseLightBlockEntity>
         // renderModel duplicates hang/pan/tilt and never called preparePoseStack — apply mount here
         // so the wrench moves the block model (beams already apply mount in preparePoseStack).
         FixtureMountTransform.apply(poseStack, blockEntity);
+        FixtureResizerController.apply(poseStack, blockEntity);
         VertexConsumer vertexConsumer = multiBufferSource.getBuffer(RenderType.cutout());
         BlockState blockState = blockEntity.getBlockState();
         boolean isFlipped = blockEntity.isUpsideDown();
@@ -165,6 +171,18 @@ public abstract class ExtraLightsFixtureRenderer<T extends BaseLightBlockEntity>
         float tanHalfAngle = (float) Math.tan(Math.toRadians(minAngleDeg + focusNorm * (maxAngleDeg - minAngleDeg)));
         ResourceLocation goboTexture = (goboLibrary != null) ? goboLibrary.getTexture(goboSlot) : new ResourceLocation("theatricalextralights", "textures/gobos/generic_1/open.png");
 
+        ColorWheelSnapshot colorWheel = ColorWheelSnapshot.DISABLED;
+
+        if (blockEntity instanceof HasColorWheel hasColorWheel) {
+            ColorWheelSnapshot snapshot = hasColorWheel.getColorWheelSnapshot(partialTicks);
+
+            if (snapshot != null) {
+                colorWheel = snapshot;
+            }
+        }
+
+        int beamColor = colorWheel.enabled() ? 0xFFFFFF : customColor;
+
         BeamRenderData renderData = new BeamRenderData(
                 blockEntity.getBlockPos(),
                 origin,
@@ -174,17 +192,17 @@ public abstract class ExtraLightsFixtureRenderer<T extends BaseLightBlockEntity>
                 focusNorm,
                 length,
                 tanHalfAngle,
-                customColor,
+                beamColor,
                 customIntensity,
                 goboTexture,
-                goboTexture, // <-- AÑADIDO: nextGoboTexture (misma textura)
-                0.0f,        // goboRotation original
-                0.0f,        // <-- AÑADIDO: wheelTransition (sin desplazamiento)
+                goboTexture,
+                0.0F,
+                0.0F,
                 blockEntity.getLevel(),
                 widthScale,
                 heightScale,
                 baseRadius
-        );
+        ).withColorWheel(colorWheel);
 
         // Cone variable = lyre a focus. Un PAR a minAngleDeg == maxAngleDeg et ne publie rien.
         if (maxAngleDeg > minAngleDeg + 1.0e-3f) {
@@ -424,6 +442,47 @@ public abstract class ExtraLightsFixtureRenderer<T extends BaseLightBlockEntity>
         addBeamVertex(builder, m, r, g, b, a,  near,    -near,    -nearClip);
         addBeamVertex(builder, m, r, g, b, a, -near,    -near,    -nearClip);
         addBeamVertex(builder, m, r, g, b, 0, -nearEnd, -nearEnd, -length);
+    }
+
+
+    protected int resolveLensColor(T blockEntity, float partialTicks, int rgbColor) {
+        ColorWheelSnapshot wheel = ColorWheelManager.getSnapshot(blockEntity, partialTicks);
+
+        if (!wheel.enabled()) {
+            return rgbColor & 0xFFFFFF;
+        }
+
+        int colorA = ColorWheelSnapshot.mixRgb(
+                wheel.colorA(),
+                wheel.nextColorA(),
+                wheel.blend()
+        );
+
+        if (!wheel.split()) {
+            return colorA;
+        }
+
+        int colorB = ColorWheelSnapshot.mixRgb(
+                wheel.colorB(),
+                wheel.nextColorB(),
+                wheel.blend()
+        );
+
+        float halfSeam = Math.max(wheel.seamWidth() * 0.5F, 1.0E-4F);
+        float centerDistance = -wheel.offset();
+
+        float blend = colorWheelSmoothstep(
+                -halfSeam,
+                halfSeam,
+                centerDistance
+        );
+
+        return ColorWheelSnapshot.mixRgb(colorA, colorB, blend);
+    }
+
+    private static float colorWheelSmoothstep(float edge0, float edge1, float value) {
+        float t = Mth.clamp((value - edge0) / (edge1 - edge0), 0.0F, 1.0F);
+        return t * t * (3.0F - 2.0F * t);
     }
 
     // ── Beam 4D ─────────────────────────────────────────────────────────────

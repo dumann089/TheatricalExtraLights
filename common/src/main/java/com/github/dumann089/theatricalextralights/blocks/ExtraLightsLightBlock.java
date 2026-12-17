@@ -5,8 +5,8 @@ import com.github.dumann089.theatricalextralights.blockentities.ExtraLightsLight
 import com.github.dumann089.theatricalextralights.compat.SupportCompat;
 import com.github.dumann089.theatricalextralights.net.OpenExtraLightsScreenPacket;
 import com.github.dumann089.theatricalextralights.util.ConfigurationCardHelper;
-import com.github.dumann089.theatricalextralights.util.TheatricalNetworkAccess;
 import dev.imabad.theatrical.blockentities.light.BaseDMXConsumerLightBlockEntity;
+import com.github.dumann089.theatricalextralights.util.TheatricalNetworkAccess;
 import dev.imabad.theatrical.blocks.HangableBlock;
 import dev.imabad.theatrical.blocks.light.BaseLightBlock;
 import dev.imabad.theatrical.util.UUIDUtil;
@@ -59,6 +59,13 @@ public abstract class ExtraLightsLightBlock extends BaseLightBlock {
             if (player.getItemInHand(hand).getItem()
                     == com.github.dumann089.theatricalextralights.items.Items.FIXTURE_WRENCH.get()) {
                 new OpenExtraLightsScreenPacket(pos, TheatricalExtraLightsScreens.MOUNT_WRENCH)
+                        .sendTo((ServerPlayer) player);
+                return InteractionResult.SUCCESS;
+            }
+
+            if (player.getItemInHand(hand).getItem()
+                    == com.github.dumann089.theatricalextralights.items.Items.FIXTURE_RESIZER.get()) {
+                new OpenExtraLightsScreenPacket(pos, TheatricalExtraLightsScreens.FIXTURE_RESIZER)
                         .sendTo((ServerPlayer) player);
                 return InteractionResult.SUCCESS;
             }

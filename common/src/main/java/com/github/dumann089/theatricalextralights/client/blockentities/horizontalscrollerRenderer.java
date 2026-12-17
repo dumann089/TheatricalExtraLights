@@ -4,6 +4,7 @@ package com.github.dumann089.theatricalextralights.client.blockentities;
 import com.github.dumann089.theatricalextralights.blockentities.horizontalscrollerBlockEntity;
 import com.github.dumann089.theatricalextralights.client.LensBloomCompat;
 import com.github.dumann089.theatricalextralights.util.FixtureMountTransform;
+import com.github.dumann089.theatricalextralights.util.FixtureResizerController;
 import com.lowdragmc.shimmer.client.light.ColorPointLight;
 import com.lowdragmc.shimmer.client.light.LightManager;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -863,6 +864,8 @@ public class horizontalscrollerRenderer
             boolean isHanging
     ) {
         FixtureMountTransform.apply(poseStack, blockEntity);
+        FixtureResizerController.apply(poseStack, blockEntity);
+
         poseStack.translate(0.5F, 0, 0.5F);
 
         if (isHanging) {

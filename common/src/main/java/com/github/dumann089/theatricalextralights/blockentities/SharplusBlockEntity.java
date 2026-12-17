@@ -89,7 +89,7 @@ public class SharplusBlockEntity extends ExtraLightsLightBlockEntity implements 
         boolean prevAdvanced = beginDmxUpdate();
         int _pi = intensity, _pr = red, _pg = green, _pb = blue, _pf = focus, _pp = pan, _pt = tilt;
 
-                intensity = convertByteToInt(ourValues[0]);
+        intensity = convertByteToInt(ourValues[0]);
         red       = convertByteToInt(ourValues[1]);
         green     = convertByteToInt(ourValues[2]);
         blue      = convertByteToInt(ourValues[3]);
@@ -100,7 +100,7 @@ public class SharplusBlockEntity extends ExtraLightsLightBlockEntity implements 
         boolean changed = intensity != _pi || red != _pr || green != _pg || blue != _pb
                 || focus != _pf || pan != _pp || tilt != _pt;
 
-                        if (channelCount >= 10 && ourValues.length >= 10) {
+        if (channelCount >= 10 && ourValues.length >= 10) {
             int newGobo     = convertByteToInt(ourValues[7]);
             int newZoom     = convertByteToInt(ourValues[8]);
             int newGoboSpin = convertByteToInt(ourValues[9]);

@@ -8,6 +8,7 @@ import com.github.dumann089.theatricalextralights.sounds.ModSounds;
 import dev.imabad.theatrical.blocks.light.BaseLightBlock;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -1095,7 +1096,263 @@ public final class BurstPatterns {
         }
     }
 
+    /**
+     * Airbursts-style effect: a brilliant spherical white flash followed by
+     * one uniform spherical burst of silver or white stars.
+     * No repeated launches, smoke trail or secondary fallout.
+     */
+    public static class Airbursts extends BurstPattern {
+        private static final int FLASH_COUNT = 40;
+        private static final int STAR_COUNT = 420;
 
+        private static final int SMOKE_COUNT = 60;
+        private static final float SMOKE_RADIUS_SCALE = 2.5f;
+
+        private static final int STAR_BURST_TICK = 1;
+        private static final int BURST_DURATION = 32;
+        private static final int FLASH_DURATION = 3;
+
+        private static final float RADIUS_SCALE = 0.65f;
+
+        private static final double ORIGIN_SPREAD = 0.75;
+        private static final double VELOCITY_SPREAD = 0.42;
+
+        @Override
+        public boolean isBurst() {
+            return true;
+        }
+
+        @Override
+        public boolean isTriggerShot() {
+            return true;
+        }
+
+        @Override
+        public boolean hasInvisibleFlight() {
+            return true;
+        }
+
+        @Override
+        public boolean hasCrackleSound() {
+            return false;
+        }
+
+        @Override
+        public int getBurstDuration() {
+            return BURST_DURATION;
+        }
+
+        @Override
+        public int getFlightLifetime() {
+            return 1;
+        }
+
+        @Override
+        public float getLaunchSpeedMultiplier() {
+            return 0.0f;
+        }
+
+        @Override
+        public int getFlightLuminance() {
+            return 0;
+        }
+
+        @Override
+        public float getFlightLightSpread() {
+            return 0.0f;
+        }
+
+        @Override
+        public float getFlightHaloInnerSize() {
+            return 0.0f;
+        }
+
+        @Override
+        public float getFlightHaloOuterSize() {
+            return 0.0f;
+        }
+
+        private static float flashIntensity(int tick) {
+            if (tick < 0 || tick >= FLASH_DURATION) {
+                return 0.0f;
+            }
+
+            return switch (tick) {
+                case 0 -> 1.0f;
+                case 1 -> 0.48f;
+                default -> 0.12f;
+            };
+        }
+
+        @Override
+        public int getBurstLuminance(int tick) {
+            return Math.round(15.0f * flashIntensity(tick));
+        }
+
+        @Override
+        public float getBurstLightSpread(int tick) {
+            return 105.0f * flashIntensity(tick);
+        }
+
+        @Override
+        public float getBurstHaloInnerSize(int tick) {
+            return 5.5f * flashIntensity(tick);
+        }
+
+        @Override
+        public float getBurstHaloOuterSize(int tick) {
+            return 9.0f * flashIntensity(tick);
+        }
+
+        @Override
+        public void onBurstStart(FireworkRocketEntity rocket, RandomSource random) {
+            spawnFlash(rocket, random);
+            spawnSmokeSphere(rocket, random);
+        }
+
+        private static void spawnSmokeSphere(FireworkRocketEntity rocket, RandomSource random) {
+            if (!(rocket.level() instanceof ClientLevel level)) {
+                return;
+            }
+
+            double x = rocket.getX();
+            double y = rocket.getY();
+            double z = rocket.getZ();
+
+            double windX = (random.nextDouble() - 0.5) * 0.002;
+            double windZ = (random.nextDouble() - 0.5) * 0.002;
+
+            for (int i = 0; i < SMOKE_COUNT; i++) {
+                double theta = random.nextDouble() * Math.PI * 2.0;
+                double vertical = random.nextDouble() * 2.0 - 1.0;
+                double horizontal = Math.sqrt(1.0 - vertical * vertical);
+
+                double dx = horizontal * Math.cos(theta);
+                double dy = vertical;
+                double dz = horizontal * Math.sin(theta);
+
+                // Large initial spherical distribution.
+                double radius = Math.cbrt(random.nextDouble()) * SMOKE_RADIUS_SCALE;
+
+                // Very slow outward movement.
+                double speed = 0.010 + random.nextDouble() * 0.016;
+
+                level.addParticle(
+                        ParticleTypes.CAMPFIRE_SIGNAL_SMOKE,
+                        x + dx * radius,
+                        y + dy * radius,
+                        z + dz * radius,
+                        dx * speed + windX,
+                        dy * speed + 0.002,
+                        dz * speed + windZ
+                );
+            }
+        }
+
+        @Override
+        public void onBurstTick(
+                FireworkRocketEntity rocket,
+                RandomSource random,
+                int tickIndex
+        ) {
+            if (tickIndex != STAR_BURST_TICK) {
+                return;
+            }
+
+            spawnStars(rocket, random);
+        }
+
+        private void spawnFlash(
+                FireworkRocketEntity rocket,
+                RandomSource random
+        ) {
+            double cx = rocket.getX();
+            double cy = rocket.getY();
+            double cz = rocket.getZ();
+
+            for (int i = 0; i < FLASH_COUNT; i++) {
+                double ox = (random.nextDouble() - 0.5) * 0.20;
+                double oy = (random.nextDouble() - 0.5) * 0.20;
+                double oz = (random.nextDouble() - 0.5) * 0.20;
+
+                double vx = (random.nextDouble() - 0.5) * 0.08;
+                double vy = (random.nextDouble() - 0.5) * 0.08;
+                double vz = (random.nextDouble() - 0.5) * 0.08;
+
+                rocket.addSpark(new Spark(
+                        cx + ox,
+                        cy + oy,
+                        cz + oz,
+                        vx,
+                        vy,
+                        vz,
+                        0xFFFFFF,
+                        0.80f + random.nextFloat() * 0.30f,
+                        3,
+                        0.0f,
+                        0.90f,
+                        false,
+                        false
+                ));
+            }
+        }
+
+        private void spawnStars(
+                FireworkRocketEntity rocket,
+                RandomSource random
+        ) {
+            int[] palette = rocket.getColors();
+
+            double cx = rocket.getX();
+            double cy = rocket.getY();
+            double cz = rocket.getZ();
+
+            for (int i = 0; i < STAR_COUNT; i++) {
+                double theta = random.nextDouble() * Math.PI * 2.0;
+                double vertical = random.nextDouble() * 2.0 - 1.0;
+                double horizontal = Math.sqrt(
+                        Math.max(0.0, 1.0 - vertical * vertical)
+                );
+
+                double dx = Math.cos(theta) * horizontal;
+                double dy = vertical;
+                double dz = Math.sin(theta) * horizontal;
+
+                double speed = (0.85 + random.nextDouble() * 0.75) * RADIUS_SCALE;
+
+                double vx = (dx * speed + (random.nextDouble() - 0.5) * 0.42) * RADIUS_SCALE;
+                double vy = (dy * speed + (random.nextDouble() - 0.5) * 0.42) * RADIUS_SCALE;
+                double vz = (dz * speed + (random.nextDouble() - 0.5) * 0.42) * RADIUS_SCALE;
+
+                double ox = (random.nextDouble() - 0.5) * ORIGIN_SPREAD * RADIUS_SCALE;
+                double oy = (random.nextDouble() - 0.5) * ORIGIN_SPREAD * RADIUS_SCALE;
+                double oz = (random.nextDouble() - 0.5) * ORIGIN_SPREAD * RADIUS_SCALE;
+
+                int color = paletteAt(palette, random.nextInt(palette.length));
+
+                float scale = 0.22f + random.nextFloat() * 0.15f;
+                int lifetime = 10 + random.nextInt(7);
+                float gravity = 0.075f + random.nextFloat() * 0.035f;
+                float drag = 0.965f + random.nextFloat() * 0.018f;
+
+                rocket.addSpark(new Spark(
+                        cx + ox,
+                        cy + oy,
+                        cz + oz,
+                        vx,
+                        vy,
+                        vz,
+                        color,
+                        scale,
+                        lifetime,
+                        gravity,
+                        drag,
+                        true,
+                        false
+                ));
+            }
+        }
+    }
 
 
 

@@ -4,6 +4,7 @@ import com.github.dumann089.theatricalextralights.blockentities.AtomictiltBlockE
 import com.github.dumann089.theatricalextralights.client.StrobeRenderHelper;
 import com.github.dumann089.theatricalextralights.client.StrobeVisualEffects;
 import com.github.dumann089.theatricalextralights.util.FixtureMountTransform;
+import com.github.dumann089.theatricalextralights.util.FixtureResizerController;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -80,6 +81,8 @@ public class AtomictiltRenderer extends ExtraLightsFixtureRenderer<AtomictiltBlo
     public void preparePoseStack(AtomictiltBlockEntity blockEntity, PoseStack poseStack, Direction facing,
                                  float partialTicks, boolean isFlipped, BlockState blockState, boolean isHanging) {
         FixtureMountTransform.apply(poseStack, blockEntity);
+        FixtureResizerController.apply(poseStack, blockEntity);
+
         placeBlock(blockEntity, poseStack, facing, isFlipped, blockState, isHanging);
         applyPan(blockEntity, poseStack, partialTicks);
         applyTilt(blockEntity, poseStack, partialTicks, isFlipped);

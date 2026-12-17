@@ -34,6 +34,10 @@
     "client.PoseStackFixtureAngleMixin"
   ],
   "mixins": [
-    "compat.BlockEntityTheatricalDmxExtendedMixin"
+    "compat.BlockEntityTheatricalDmxExtendedMixin",
+    "show.ShowPlaybackDmxMixin",
+    "show.ShowTheatricalDmxMixin",
+    "show.ShowRedstoneInterfaceAccessor",
+    "show.ShowRedstoneInterfaceSyncMixin"
   ]
 }

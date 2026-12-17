@@ -7,27 +7,21 @@ import com.github.dumann089.theatricalextralights.blockentities.interfaces.GelSc
 import com.github.dumann089.theatricalextralights.blockentities.interfaces.HasSafetyArm;
 import com.github.dumann089.theatricalextralights.blockentities.LaserBlockEntity;
 import com.github.dumann089.theatricalextralights.blockentities.LaserProjectorBlockEntity;
-import com.github.dumann089.theatricalextralights.client.gui.PyroConfigScreen;
+import com.github.dumann089.theatricalextralights.client.gui.*;
 import com.github.dumann089.theatricalextralights.blockentities.LedFacadeBlockEntity;
 import com.github.dumann089.theatricalextralights.blockentities.bigscrollerBlockEntity;
-import com.github.dumann089.theatricalextralights.client.gui.BigScrollerGelScreen;
-import com.github.dumann089.theatricalextralights.client.gui.ExtraLightsConfigScreen;
-import com.github.dumann089.theatricalextralights.client.gui.LaserProjectorScreen;
-import com.github.dumann089.theatricalextralights.client.gui.FixtureMountScreen;
-import com.github.dumann089.theatricalextralights.client.gui.FollowspotConsoleScreen;
-import com.github.dumann089.theatricalextralights.client.gui.LaserConfigScreen;
-import com.github.dumann089.theatricalextralights.client.gui.LedFacadeScreen;
 import com.github.dumann089.theatricalextralights.client.gui.PyroConfigScreen;
-import com.github.dumann089.theatricalextralights.client.gui.WaterJetConfigScreen;
 import dev.imabad.theatrical.blockentities.light.BaseDMXConsumerLightBlockEntity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import com.github.dumann089.theatricalextralights.client.gui.GoboFieldAngleConfigScreen;
 import com.github.dumann089.theatricalextralights.util.GoboFieldAngleSupport;
+import com.github.dumann089.theatricalextralights.blockentities.RollCurtainBlockEntity;
+import com.github.dumann089.theatricalextralights.client.gui.RollCurtainScreen;
 
 @Environment(EnvType.CLIENT)
 public class ExtraLightsClientScreens {
@@ -63,6 +57,20 @@ public class ExtraLightsClientScreens {
             case MOUNT_WRENCH -> {
                 if (blockEntity instanceof ExtraLightsLightBlockEntity mountable) {
                     mc.setScreen(new FixtureMountScreen(mountable, pos));
+                }
+                return;
+            }
+
+            case ROLL_CURTAIN -> {
+                if (blockEntity instanceof RollCurtainBlockEntity curtain) {
+                    mc.setScreen(new RollCurtainScreen(curtain, pos));
+                }
+                return;
+            }
+
+            case FIXTURE_RESIZER -> {
+                if (blockEntity instanceof ExtraLightsLightBlockEntity resizable) {
+                    mc.setScreen(new FixtureResizerScreen(resizable, pos));
                 }
                 return;
             }
@@ -133,7 +141,7 @@ public class ExtraLightsClientScreens {
                     ? new PyroConfigScreen(lightBE, safety, pos)
                     : new ExtraLightsConfigScreen(lightBE, pos, lightBE.getTranslationKey(), false);
 
-            case MOUNT_WRENCH, FOLLOWSPOT_CONSOLE, LED_FACADE, LASER_PROJECTOR, BIGSCROLLER_GELS -> null;
+            case MOUNT_WRENCH, FOLLOWSPOT_CONSOLE, LED_FACADE, ROLL_CURTAIN, LASER_PROJECTOR, BIGSCROLLER_GELS, FIXTURE_RESIZER -> null;
         };
 
         if (screen != null) {

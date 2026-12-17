@@ -92,6 +92,8 @@ public class Blocks {
     public static final RegistrySupplier<Block> A2X2PAR64_WHITE_BLOCK = BLOCKS.register("a2x2par64_white", a2x2par64_whiteBlock::new);
     public static final RegistrySupplier<Block> DWT_PANEL_BLOCK = BLOCKS.register("dwt_panel", DWTPanelBlock::new);
 
+    public static final RegistrySupplier<Block> ROLL_CURTAIN =
+            BLOCKS.register("roll_curtain", RollCurtainBlock::new);
 
 
     public static final RegistrySupplier<Block> FOLLOWSPOT_BLOCK = BLOCKS.register("followspot", FollowspotBlock::new);
@@ -214,6 +216,7 @@ public class Blocks {
     public static final RegistrySupplier<Block> GERB_GOLD_BLOCK = BLOCKS.register("gerb_gold", GerbBlock::new);
 
     public static final RegistrySupplier<Block> FIREWORK_SILVER_JET_BLOCK = BLOCKS.register("firework_silver_jet", () -> new FireworkLauncherBlock(com.github.dumann089.theatricalextralights.firework.FireworkPreset.SILVER_JET));
+    public static final RegistrySupplier<Block> FIREWORK_AIRBURSTS_BLOCK = BLOCKS.register("firework_airbursts", () -> new FireworkLauncherBlock(FireworkPreset.AIRBURSTS));
 
     public static final RegistrySupplier<Block> FLAME_PROJECTOR_BLOCK = BLOCKS.register("flame_projector", FlameProjectorBlock::new);
     public static final RegistrySupplier<Block> FLAME_THROWER_BLOCK = BLOCKS.register("flame_thrower", FlameThrowerBlock::new);

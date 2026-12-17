@@ -60,7 +60,8 @@ public class ExtraLightsSettingsScreen extends Screen {
             "tel.settings.tab.general", "tel.settings.tab.beam", "tel.settings.tab.spot", "tel.settings.tab.laser", "tel.settings.tab.flames"
     };
 
-    private static final String[] ENGINES = {"RAYMARCH", "LEGACY_SLICES"};
+    private static final String[] ENGINES = {"RAYMARCH", "TEXTURE_CONE", "LEGACY_SLICES"};
+
     private static final String[] QUALITIES = {"LOW", "MEDIUM", "HIGH", "ULTRA"};
 
     private final Screen parent;
@@ -407,9 +408,20 @@ public class ExtraLightsSettingsScreen extends Screen {
     }
 
     private static Component cycleLabel(String labelKey, String value) {
+        Component display;
+
+        if ("tel.settings.engine".equals(labelKey)
+                && "BILLBOARD_2D".equalsIgnoreCase(value)) {
+            display = Component.literal("2D BILLBOARDS");
+        } else {
+            display = Component.translatable(
+                    labelKey + "." + value.toLowerCase()
+            );
+        }
+
         return Component.translatable(labelKey)
                 .append(Component.literal(": "))
-                .append(Component.translatable(labelKey + "." + value.toLowerCase()));
+                .append(display);
     }
 
     private ConfigSlider slider(int x, int y, int width, String labelKey,

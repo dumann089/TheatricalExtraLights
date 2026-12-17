@@ -444,10 +444,6 @@ public class Items {
             "firework_daytime_powder_rainbow",
             () -> new BlockItem(Blocks.FIREWORK_DAYTIME_POWDER_RAINBOW_BLOCK.get(), new Item.Properties().arch$tab(TheatricalExtraLights.PYRO_TAB))
     );
-    public static final RegistrySupplier<Item> GERB_GOLD = ITEMS.register(
-            "gerb_gold",
-            () -> new BlockItem(Blocks.GERB_GOLD_BLOCK.get(), new Item.Properties().arch$tab(TheatricalExtraLights.PYRO_TAB))
-    );
 
 
     public static final RegistrySupplier<Item> FIREWORK_MORTAR_HIT = ITEMS.register(
@@ -457,6 +453,10 @@ public class Items {
     public static final RegistrySupplier<Item> FIREWORK_SILVER_JET = ITEMS.register(
             "firework_silver_jet",
             () -> new BlockItem(Blocks.FIREWORK_SILVER_JET_BLOCK.get(), new Item.Properties().arch$tab(TheatricalExtraLights.PYRO_TAB))
+    );
+    public static final RegistrySupplier<Item> FIREWORK_AIRBURSTS = ITEMS.register(
+            "firework_airbursts",
+            () -> new BlockItem(Blocks.FIREWORK_AIRBURSTS_BLOCK.get(), new Item.Properties().arch$tab(TheatricalExtraLights.PYRO_TAB))
     );
     public static final RegistrySupplier<Item> FLAME_THROWER = ITEMS.register(
             "flame_thrower",
@@ -480,6 +480,11 @@ public class Items {
             "fixture_wrench",
             FixtureWrenchItem::new
     );
+    public static final RegistrySupplier<Item> FIXTURE_RESIZER = ITEMS.register(
+            "fixture_resizer",
+            FixtureResizerItem::new
+    );
+
     public static final RegistrySupplier<Item> FIXTURE_TRACKER = ITEMS.register(
             "fixture_tracker",
             FixtureTrackerItem::new
@@ -862,33 +867,37 @@ public class Items {
             "dwt_panel",
             () -> new BlockItem(Blocks.DWT_PANEL_BLOCK.get(), new Item.Properties().arch$tab(TheatricalExtraLights.MISC_TAB))
     );
+    public static final RegistrySupplier<Item> ROLL_CURTAIN = ITEMS.register(
+            "roll_curtain",
+            () -> new BlockItem(Blocks.ROLL_CURTAIN.get(), new Item.Properties().arch$tab(TheatricalExtraLights.MISC_TAB))
+    );
 
     // --- Cameras / broadcast ---
     public static final RegistrySupplier<Item> BROADCAST_CAMERA = ITEMS.register(
             "broadcast_camera",
-            () -> new BroadcastCameraItem(new Item.Properties().stacksTo(16).arch$tab(TheatricalExtraLights.TAB))
+            () -> new BroadcastCameraItem(new Item.Properties().stacksTo(16).arch$tab(TheatricalExtraLights.MISC_TAB))
     );
     public static final RegistrySupplier<Item> JIB_CAMERA = ITEMS.register(
             "jib_camera",
-            () -> new BroadcastCameraItem(new Item.Properties().stacksTo(16).arch$tab(TheatricalExtraLights.TAB),
+            () -> new BroadcastCameraItem(new Item.Properties().stacksTo(16).arch$tab(TheatricalExtraLights.MISC_TAB),
                     ModEntities.JIB_CAMERA)
     );
     public static final RegistrySupplier<Item> SHOULDER_CAMERA = ITEMS.register(
             "shoulder_camera",
-            () -> new ShoulderCameraItem(new Item.Properties().stacksTo(1).arch$tab(TheatricalExtraLights.TAB))
+            () -> new ShoulderCameraItem(new Item.Properties().stacksTo(1).arch$tab(TheatricalExtraLights.MISC_TAB))
     );
     public static final RegistrySupplier<Item> ANIMATION_SYNCHRONIZER = ITEMS.register(
             "animation_synchronizer",
-            () -> new AnimationSynchronizerItem(new Item.Properties().stacksTo(1).arch$tab(TheatricalExtraLights.TAB))
+            () -> new AnimationSynchronizerItem(new Item.Properties().stacksTo(1).arch$tab(TheatricalExtraLights.MISC_TAB))
     );
     public static final RegistrySupplier<Item> VIDEO_SWITCHER = ITEMS.register(
             "video_switcher",
-            () -> new BlockItem(Blocks.VIDEO_SWITCHER_BLOCK.get(), new Item.Properties().arch$tab(TheatricalExtraLights.TAB))
+            () -> new BlockItem(Blocks.VIDEO_SWITCHER_BLOCK.get(), new Item.Properties().arch$tab(TheatricalExtraLights.MISC_TAB))
     );
 
     public static final RegistrySupplier<Item> JUMBOTRON = ITEMS.register(
             "jumbotron",
-            () -> new BlockItem(Blocks.JUMBOTRON_BLOCK.get(), new Item.Properties().arch$tab(TheatricalExtraLights.TAB))
+            () -> new BlockItem(Blocks.JUMBOTRON_BLOCK.get(), new Item.Properties().arch$tab(TheatricalExtraLights.MISC_TAB))
     );
 
     public static void init(){

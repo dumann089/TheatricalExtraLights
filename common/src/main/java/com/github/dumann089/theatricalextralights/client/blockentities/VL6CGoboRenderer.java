@@ -2,6 +2,7 @@ package com.github.dumann089.theatricalextralights.client.blockentities;
 
 import com.github.dumann089.theatricalextralights.blockentities.MovingScanBeamsBlockEntity;
 import com.github.dumann089.theatricalextralights.blockentities.SpotXtremeGoboBlockEntity;
+import com.github.dumann089.theatricalextralights.client.colorwheel.ColorWheelLensColor;
 import com.github.dumann089.theatricalextralights.client.gobo.GoboWheelAnimator;
 import com.github.dumann089.theatricalextralights.util.FixtureMountTransform;
 import com.github.dumann089.theatricalextralights.blockentities.MovingVL2CBeamsBlockEntity;
@@ -13,6 +14,7 @@ import com.github.dumann089.theatricalextralights.client.render.beam.BeamRenderD
 import com.github.dumann089.theatricalextralights.client.render.beam.VolumetricBeamRenderer;
 import com.github.dumann089.theatricalextralights.config.TheatricalExtraLightsConfig;
 import com.github.dumann089.theatricalextralights.client.gobo.FakeVolumetricBeamPattern;
+import com.github.dumann089.theatricalextralights.util.FixtureResizerController;
 import com.github.dumann089.theatricalextralights.util.GlobalGoboManager;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -319,6 +321,7 @@ public class VL6CGoboRenderer extends ExtraLightsFixtureRenderer<VL6CGoboBlockEn
                                PoseStack poseStack, Camera camera, float partialTick) {
 
                 poseStack.pushPose();
+
                 Vec3 offset = Vec3.atLowerCornerOf(blockEntity.getBlockPos())
                         .subtract(camera.getPosition());
                 poseStack.translate(offset.x, offset.y, offset.z);
@@ -326,38 +329,26 @@ public class VL6CGoboRenderer extends ExtraLightsFixtureRenderer<VL6CGoboBlockEn
                 preparePoseStack(blockEntity, poseStack, facing, partialTick,
                         isFlipped, blockstate, isHanging);
 
-                float intensity = blockEntity.getDisplayIntensity(partialTick);
-                int color = blockEntity.getDisplayColour(partialTick);
-                float alpha     = (intensity / 255f) * beamOpacity.floatValue();
+                float intensity = blockEntity.getPrevIntensity()
+                        + (blockEntity.getIntensity() - blockEntity.getPrevIntensity()) * partialTick;
 
-                VertexConsumer builder  = multiBufferSource.getBuffer(Beam2DRenderTypes.getBeam());
-                int            goboSlot = blockEntity.getGobo();
+                int color = blockEntity.getColour();
 
-                // ── Beam (gobo 0 = open) ──────────────────────────────
-                if (goboSlot == 0 && !FramingShutterRender.isActive(blockEntity)) {
-                    poseStack.pushPose();
-                    poseStack.translate(0.5f, 0.643f, 0.137f);
-                    if (TheatricalExtraLightsConfig.shouldRender2DBeam()) {
-                        renderLightBeam2D(builder, poseStack, blockEntity, camera,
-                                alpha, 0.00f, (float) blockEntity.getDistance(), color, 0.007f);
-                    } else {
-                        renderLightBeam4D(builder, poseStack, blockEntity, partialTick,
-                                alpha, 0.00f, (float) blockEntity.getDistance(), color, 0.007f);
-                    }
-                    poseStack.popPose();
-                }
+                int lensColor = ColorWheelLensColor.resolve(
+                        blockEntity.getColorWheelSnapshot(partialTick), color);
 
-                // ── Fake Volumetric Beams
-                renderFakeVolumetricBeams(builder, poseStack, blockEntity, camera,
-                        partialTick, alpha, color, goboSlot);
+                float alpha = (intensity / 255f) * beamOpacity.floatValue();
 
-                // ── Lens glow & lens cap ─────────────────────────────────────────
+                VertexConsumer builder = bufferSource.getBuffer(Beam2DRenderTypes.getBeam());
+
+                int goboSlot = blockEntity.getGobo();
+
                 poseStack.pushPose();
                 poseStack.translate(0.5f, 0.643f, 0.137f);
-                renderLensGlow(builder, poseStack, color, 0.055f, intensity);
+                renderLensGlow(builder, poseStack, lensColor, 0.055f, intensity);
                 poseStack.popPose();
 
-                renderLens(bufferSource, poseStack, alpha, color,
+                renderLens(bufferSource, poseStack, alpha, lensColor,
                         0.25f, 0.5f, 0.640f, 0.163f);
 
                 poseStack.popPose();
@@ -438,6 +429,8 @@ public class VL6CGoboRenderer extends ExtraLightsFixtureRenderer<VL6CGoboBlockEn
     @Override
     public void preparePoseStack(VL6CGoboBlockEntity blockEntity, PoseStack poseStack, Direction facing, float partialTicks, boolean isFlipped, BlockState blockState, boolean isHanging) {
         FixtureMountTransform.apply(poseStack, blockEntity);
+        FixtureResizerController.apply(poseStack, blockEntity);
+
         poseStack.translate(0.5F, 0, .5F);
         if(isHanging){
             Direction hangDirection = blockState.getValue(HangableBlock.HANG_DIRECTION);

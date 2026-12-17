@@ -1,12 +1,10 @@
+
 package com.github.dumann089.theatricalextralights.blocks;
 
 import com.github.dumann089.theatricalextralights.blockentities.BlockEntities;
 import com.github.dumann089.theatricalextralights.blockentities.FireworkLauncherBlockEntity;
-import com.github.dumann089.theatricalextralights.blockentities.RgbFireworkLauncherBlockEntity;
 import dev.imabad.theatrical.TheatricalClient;
-import dev.imabad.theatrical.TheatricalScreen;
 import dev.imabad.theatrical.blocks.Blocks;
-import dev.imabad.theatrical.net.OpenScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -50,7 +48,7 @@ public class RgbFireworkLauncherBlock extends ExtraLightsLightBlock {
     @Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return new RgbFireworkLauncherBlockEntity(pos, state);
+        return new com.github.dumann089.theatricalextralights.blockentities.RgbFireworkLauncherBlockEntity(pos, state);
     }
 
     @Override
@@ -60,7 +58,7 @@ public class RgbFireworkLauncherBlock extends ExtraLightsLightBlock {
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
-        return RenderShape.MODEL;
+        return RenderShape.INVISIBLE;
     }
 
     @Nullable
@@ -102,8 +100,7 @@ public class RgbFireworkLauncherBlock extends ExtraLightsLightBlock {
 
     @Override
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (super.use(state, level, pos, player, hand, hit) == InteractionResult.PASS) {
-            if (level.isClientSide) {
+        if (super.use(state, level, pos, player, hand, hit) == InteractionResult.PASS) {            if (level.isClientSide) {
                 if (player.isCrouching()) {
                     if (TheatricalClient.DEBUG_BLOCKS.contains(pos)) {
                         TheatricalClient.DEBUG_BLOCKS.remove(pos);

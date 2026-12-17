@@ -1,18 +1,14 @@
 package com.github.dumann089.theatricalextralights.fabric;
 
 import com.github.dumann089.theatricalextralights.TheatricalExtraLightsClient;
-import com.github.dumann089.theatricalextralights.client.ConfettiCannonClientSetup;
 import com.github.dumann089.theatricalextralights.client.ConfettiCannonItemRenderer;
 import com.github.dumann089.theatricalextralights.client.LensRenderTypes;
-import com.github.dumann089.theatricalextralights.client.LensBloomCompat;
 import com.github.dumann089.theatricalextralights.client.ModShaders;
-import com.github.dumann089.theatricalextralights.client.blockentities.GoboGPUProjector;
 import com.github.dumann089.theatricalextralights.client.firework.DetachedPyroSparks;
 import com.github.dumann089.theatricalextralights.client.firework.FireworkRocketLateRender;
 import com.github.dumann089.theatricalextralights.client.model.ConfettiCannonModel;
 import com.github.dumann089.theatricalextralights.items.Items;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import dev.imabad.theatrical.compat.ModCompat;
 import dev.imabad.theatrical.TheatricalClient;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
@@ -112,6 +108,12 @@ public class TheatricalExtraLightsClientFabric implements ClientModInitializer {
                     ),
                     DefaultVertexFormat.POSITION_COLOR_TEX,
                     shader -> ModShaders.beamRaymarchShader = shader
+            );
+
+            context.register(
+                    new ResourceLocation("theatricalextralights", "beam_texture_cone"),
+                    DefaultVertexFormat.POSITION_COLOR_TEX,
+                    shader -> ModShaders.beamTextureConeShader = shader
             );
 
             context.register(

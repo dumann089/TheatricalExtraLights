@@ -8,6 +8,7 @@ import com.github.dumann089.theatricalextralights.client.LensRenderTypes;
 import com.github.dumann089.theatricalextralights.client.StrobeRenderHelper;
 import com.github.dumann089.theatricalextralights.client.StrobeVisualEffects;
 import com.github.dumann089.theatricalextralights.config.TheatricalExtraLightsConfig;
+import com.github.dumann089.theatricalextralights.util.FixtureResizerController;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -157,6 +158,8 @@ public class WhiteStrobeRenderer extends ExtraLightsFixtureRenderer<WhiteStrobeB
         @Override
         public void preparePoseStack(WhiteStrobeBlockEntity blockEntity, PoseStack poseStack, Direction facing, float partialTicks, boolean isFlipped, BlockState blockState, boolean isHanging) {
             FixtureMountTransform.apply(poseStack, blockEntity);
+            FixtureResizerController.apply(poseStack, blockEntity);
+
             poseStack.translate(0.5F, 0, .5F);
             if(isHanging){
                 Direction hangDirection = blockState.getValue(HangableBlock.HANG_DIRECTION);

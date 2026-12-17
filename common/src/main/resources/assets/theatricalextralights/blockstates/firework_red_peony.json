@@ -1,5 +1,5 @@
 {
   "variants": {
-    "": { "model": "theatricalextralights:block/firework/pyro_pot_red" }
+    "": { "model": "theatricalextralights:block/firework/launcher_static_base" }
   }
 }

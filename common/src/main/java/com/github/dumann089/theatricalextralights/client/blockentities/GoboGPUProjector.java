@@ -2,6 +2,9 @@ package com.github.dumann089.theatricalextralights.client.blockentities;
 
 import com.github.dumann089.theatricalextralights.blockentities.ExtraLightsLightBlockEntity;
 import com.github.dumann089.theatricalextralights.blockentities.interfaces.HasGobo;
+import com.github.dumann089.theatricalextralights.client.colorwheel.ColorWheelManager;
+import com.github.dumann089.theatricalextralights.client.colorwheel.ColorWheelSnapshot;
+import com.github.dumann089.theatricalextralights.blockentities.interfaces.ManualGoboSettings;
 import com.github.dumann089.theatricalextralights.client.render.beam.ProfileHeadRender;
 import java.util.ArrayList;
 import java.util.List;
@@ -305,10 +308,6 @@ public class GoboGPUProjector {
     }
 
     public <T extends BlockEntity & HasGobo> void render(T be, MultiBufferSource multiBufferSource, Direction facing, float partialTicks, boolean isFlipped, BlockState blockState, boolean isHanging, Vec3 localLensOffset, float[] panPivot, float[] tiltPivot, float[] structuralTransform, float minAngle, float maxAngle, float smoothPan, float smoothTilt, float baseRadius) {
-        render(be, multiBufferSource, facing, partialTicks, isFlipped, blockState, isHanging, localLensOffset, panPivot, tiltPivot, structuralTransform, minAngle, maxAngle, smoothPan, smoothTilt, baseRadius, -1);
-    }
-
-    public <T extends BlockEntity & HasGobo> void render(T be, MultiBufferSource multiBufferSource, Direction facing, float partialTicks, boolean isFlipped, BlockState blockState, boolean isHanging, Vec3 localLensOffset, float[] panPivot, float[] tiltPivot, float[] structuralTransform, float minAngle, float maxAngle, float smoothPan, float smoothTilt, float baseRadius, int colorOverride) {
         if (be.getLevel() == null) return;
         float intensity = be.getPartialIntensity(partialTicks) / 255.0f;
         if (intensity <= 0.0f) return;
@@ -316,26 +315,24 @@ public class GoboGPUProjector {
         int targetSlot = be.getGobo();
         if (targetSlot < 0) return;
 
-        int outgoingSlot;
-        int incomingSlot;
-        float wheelTransition;
-        if (be.getGoboLibrary().getSlotCount() == 1) {
-            outgoingSlot = 0;
-            incomingSlot = 0;
-            wheelTransition = 0.0F;
-        } else {
-            GoboWheelAnimator animator = be.getGoboAnimator();
-            animator.updateTarget(
-                    be.getGoboLibrary(),
-                    targetSlot,
-                    be.getGoboWheelStepDurationMs(),
-                    !be.isGoboWheelLinear()
+        GoboWheelAnimator animator = be.getGoboAnimator();
+        float virtualSlot;
+        if (be instanceof ManualGoboSettings manualSettings
+                && manualSettings.isGoboScrollDmxControlled()) {
+            // Continuous position: channel 2 crossfades adjacent gobo textures just like a real scroller.
+            virtualSlot = net.minecraft.util.Mth.clamp(
+                    manualSettings.getManualGoboPosition(),
+                    0.0F,
+                    be.getGoboLibrary().getSlotCount() - 1.0F
             );
-            float virtualSlot = animator.snapshotVirtualSlot();
-            outgoingSlot = animator.getOutgoingSlot(be.getGoboLibrary(), virtualSlot);
-            incomingSlot = animator.getIncomingSlot(be.getGoboLibrary(), virtualSlot);
-            wheelTransition = animator.getShaderProgress(be.getGoboLibrary(), virtualSlot);
+        } else {
+            animator.updateTarget(be.getGoboLibrary(), targetSlot);
+            virtualSlot = animator.snapshotVirtualSlot();
         }
+
+        int outgoingSlot = animator.getOutgoingSlot(be.getGoboLibrary(), virtualSlot);
+        int incomingSlot = animator.getIncomingSlot(be.getGoboLibrary(), virtualSlot);
+        float wheelTransition = animator.getShaderProgress(be.getGoboLibrary(), virtualSlot);
 
         ResourceLocation texture = resolveGoboTexture(be, outgoingSlot);
         ResourceLocation nextTexture = resolveGoboTexture(be, incomingSlot);
@@ -351,7 +348,9 @@ public class GoboGPUProjector {
         if (be instanceof ExtraLightsLightBlockEntity light
                 && GoboFieldAngleSupport.supports(light)) {
             float fieldAngle = light.getGoboFieldAngle();
-            coneHalfAngle = fieldAngle * 0.5F;
+            coneHalfAngle = be instanceof ManualGoboSettings manualSettings
+                    ? manualSettings.getManualZoomedHalfAngle(fieldAngle, partialTicks)
+                    : fieldAngle * 0.5F;
         }
 
         coneHalfAngle = net.minecraft.util.Mth.clamp(coneHalfAngle, 0.5F, 89.0F);
@@ -397,6 +396,7 @@ public class GoboGPUProjector {
         Vec3 baseV = new Vec3(tmpV.x(), tmpV.y(), tmpV.z()).normalize();
 
         // Prisme (personnalite Profile) : une projection par facette, comme pour le faisceau.
+        ColorWheelSnapshot colorWheel = ColorWheelManager.getSnapshot(be, partialTicks);
         List<Vec3[]> frames = ProfileHeadRender.prismFrames(baseDir, baseU, baseV, be, partialTicks);
         intensity *= ProfileHeadRender.prismIntensity(frames.size());
         int facetIdx = 0;
@@ -439,8 +439,7 @@ public class GoboGPUProjector {
                             (float) (hasOcclusion ? finalOcclusionPos.distanceTo(origin) : maxDistance),
                             (float) (hasOcclusion ? finalOcclusionPos.distanceTo(origin) : maxDistance) * tanHalfAngle + finalBaseRadius)
                             : null;
-            final int fixtureColor = be.getPartialColour(partialTicks) == 0 ? 0xFFFFFF : be.getPartialColour(partialTicks);
-            final int finalColor = colorOverride >= 0 ? colorOverride & 0xFFFFFF : fixtureColor;
+            final int finalColor = be.getPartialColour(partialTicks) == 0 ? 0xFFFFFF : be.getPartialColour(partialTicks);
 
             if (GoboDirectLightManager.isEnabled() && !useLegacyGoboProjectorShader) {
                 GoboDirectLightManager.submit(
@@ -462,7 +461,8 @@ public class GoboGPUProjector {
                         finalAnimation,
                         hasOcclusion,
                         finalOcclusionPos,
-                        finalOcclusionNormal
+                        finalOcclusionNormal,
+                        colorWheel
                 );
                 continue;
             }
@@ -530,10 +530,12 @@ public class GoboGPUProjector {
                         shader.safeGetUniform("OcclusionEnabled").set(0.0f);
                     }
 
-                    int r = (finalColor >> 16) & 0xFF;
-                    int g = (finalColor >> 8) & 0xFF;
-                    int b = finalColor & 0xFF;
+                    int baseLightColor = colorWheel.enabled() ? 0xFFFFFF : finalColor;
+                    int r = (baseLightColor >> 16) & 0xFF;
+                    int g = (baseLightColor >> 8) & 0xFF;
+                    int b = baseLightColor & 0xFF;
                     shader.safeGetUniform("LightColor").set(r / 255.0f, g / 255.0f, b / 255.0f);
+                    com.github.dumann089.theatricalextralights.client.render.beam.raymarch.RaymarchBeamRenderer.applyColorWheelUniforms(shader, colorWheel);
                     shader.safeGetUniform("ScreenSize").set((float)mc.getMainRenderTarget().width, (float)mc.getMainRenderTarget().height);
 
                     Matrix4f inverseProjection = new Matrix4f(RenderSystem.getProjectionMatrix()).invert();

@@ -5,6 +5,7 @@ import com.github.dumann089.theatricalextralights.client.Beam2DRenderTypes;
 import com.github.dumann089.theatricalextralights.client.gobo.GoboLibrary;
 import com.github.dumann089.theatricalextralights.config.TheatricalExtraLightsConfig;
 import com.github.dumann089.theatricalextralights.util.FixtureMountTransform;
+import com.github.dumann089.theatricalextralights.util.FixtureResizerController;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -267,8 +268,7 @@ public class ManualParGoboRenderer<T extends ManualParGoboBlockEntity> extends E
                 PROJECTOR_MAX_ANGLE,
                 smoothPan,
                 smoothTilt,
-                BASE_RADIUS,
-                colorOverride
+                BASE_RADIUS
         );
     }
 
@@ -373,6 +373,8 @@ public class ManualParGoboRenderer<T extends ManualParGoboBlockEntity> extends E
             boolean isHanging
     ) {
         FixtureMountTransform.apply(poseStack, blockEntity);
+        FixtureResizerController.apply(poseStack, blockEntity);
+
         poseStack.translate(0.5F, 0.0F, 0.5F);
 
         if (isHanging) {

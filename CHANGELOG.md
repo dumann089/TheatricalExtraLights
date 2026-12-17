@@ -1,5 +1,17 @@
 # Changelog
 
+## Version 1.5.7 (Unreleased) — mc 1.20.1
+
+- New Curtain System with Images (With Roll and Wipe Modes)
+- New firework: AirBurst
+- A "Show Recorder & Playback" menu for recording DMX signals and playing them back in-game (press the 'K' key to open the menu)
+- The Fixture Wrench can now move fireworks
+
+## Version 1.5.6 (Unreleased) — mc 1.20.1
+- New beam raymarch effect called "Raymarch 2"
+- New 9-channel mode (Intensity, Color Wheel, Strobe/Shutter, Focus, Pan, Tilt, Gobo, Zoom, and Gobo Rotation) for gobo fixtures
+- Fixtures that use a color wheel feature 8 colors (White, Red, Blue, Green, Yellow, Orange, Cyan, and Magenta) and also support "split" color slots
+- New tool: Fixture resizer – changes the size of fixtures (visual only; it does not alter the size of the illumination radius).
 
 ## Version 1.5.5 (Unreleased) — mc 1.20.1
 - Cameras (Broadcast, shoulder and Jib Camera), Animation Synchronizer, Video Switcher and Jumbotron system

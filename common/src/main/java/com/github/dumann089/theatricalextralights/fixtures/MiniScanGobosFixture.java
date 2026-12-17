@@ -27,7 +27,8 @@ public class MiniScanGobosFixture extends Fixture {
                     .addSlot(SharedSlots.FOCUS) // Prism Zoom
                     .addSlot(SharedSlots.FOCUS), // Prism Rotation
             FramingShutterChannels.PERSONALITY_19CH,
-            ProfileHeadChannels.PERSONALITY_PROFILE
+            ProfileHeadChannels.PERSONALITY_PROFILE,
+            ColorWheelHeadChannels.PERSONALITY_9CH
     );
 
     private static final ResourceLocation TILT_MODEL = new ResourceLocation(TheatricalExtraLights.MOD_ID, "block/miniscan/miniscan_tilt");

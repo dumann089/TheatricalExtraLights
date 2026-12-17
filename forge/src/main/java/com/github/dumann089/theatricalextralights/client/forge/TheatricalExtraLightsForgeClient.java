@@ -157,6 +157,16 @@ public final class TheatricalExtraLightsForgeClient {
                     shader -> ModShaders.beamRaymarchShader = shader
             );
 
+
+            event.registerShader(
+                    new ShaderInstance(
+                            event.getResourceProvider(),
+                            new ResourceLocation("theatricalextralights", "beam_texture_cone"),
+                            DefaultVertexFormat.POSITION_COLOR_TEX
+                    ),
+                    shader -> ModShaders.beamTextureConeShader = shader
+            );
+
             event.registerShader(
                     new ShaderInstance(
                             event.getResourceProvider(),
@@ -198,7 +208,6 @@ public final class TheatricalExtraLightsForgeClient {
                     ),
                     shader -> ModShaders.flameHeatShader = shader
             );
-
             event.registerShader(
                     new ShaderInstance(
                             event.getResourceProvider(),

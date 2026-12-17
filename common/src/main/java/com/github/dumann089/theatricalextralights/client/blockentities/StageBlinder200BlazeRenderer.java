@@ -3,6 +3,7 @@ package com.github.dumann089.theatricalextralights.client.blockentities;
 import com.github.dumann089.theatricalextralights.blockentities.StageBlinder200BlazeBlockEntity;
 import com.github.dumann089.theatricalextralights.util.FixtureMountTransform;
 import com.github.dumann089.theatricalextralights.client.BlinderRenderHelper;
+import com.github.dumann089.theatricalextralights.util.FixtureResizerController;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -133,6 +134,8 @@ public class StageBlinder200BlazeRenderer extends ExtraLightsRenderer<StageBlind
     @Override
     public void preparePoseStack(StageBlinder200BlazeBlockEntity blockEntity, PoseStack poseStack, Direction facing, float partialTicks, boolean isFlipped, BlockState blockState, boolean isHanging) {
         FixtureMountTransform.apply(poseStack, blockEntity);
+        FixtureResizerController.apply(poseStack, blockEntity);
+
         boolean wallMounted = isWallMounted(blockState);
         poseStack.translate(0.5F, 0, .5F);
         if (isHanging && !wallMounted) {
