@@ -2,7 +2,9 @@
 package com.github.dumann089.theatricalextralights.client.blockentities;
 
 import com.github.dumann089.theatricalextralights.blockentities.verticalscrollerBlockEntity;
+import com.github.dumann089.theatricalextralights.client.ScrollerSmoothing;
 import com.github.dumann089.theatricalextralights.client.LensBloomCompat;
+import com.github.dumann089.theatricalextralights.client.LensFlareCompat;
 import com.github.dumann089.theatricalextralights.util.FixtureMountTransform;
 import com.github.dumann089.theatricalextralights.util.FixtureResizerController;
 import com.lowdragmc.shimmer.client.light.ColorPointLight;
@@ -433,6 +435,19 @@ public class verticalscrollerRenderer
                 int[][] beamColors = new int[BEAM_POSITIONS.length][3];
                 int[] beamAlphas = new int[BEAM_POSITIONS.length];
 
+                // Cor do gel que está na frente de cada lente, com transição suave (como nas outras fixtures).
+                float[] gelTarget = new float[BEAM_POSITIONS.length * 3];
+                if (scrollerMode) {
+                    for (int i = 0; i < BEAM_POSITIONS.length; i++) {
+                        int[] gel = getGelColor(blockEntity, getGelIndexAtX(
+                                BEAM_POSITIONS[i][0], tapeOffset, blockEntity.getGelWidth()));
+                        gelTarget[i * 3] = gel[0];
+                        gelTarget[i * 3 + 1] = gel[1];
+                        gelTarget[i * 3 + 2] = gel[2];
+                    }
+                    ScrollerSmoothing.smooth(blockEntity, ScrollerSmoothing.CHANNEL_LENSES, gelTarget);
+                }
+
                 for (int i = 0; i < BEAM_POSITIONS.length; i++) {
                     float[] pos = BEAM_POSITIONS[i];
 
@@ -441,16 +456,9 @@ public class verticalscrollerRenderer
                     int b;
 
                     if (scrollerMode) {
-                        int gelIndex = getGelIndexAtX(
-                                pos[0],
-                                tapeOffset,
-                                blockEntity.getGelWidth()
-                        );
-
-                        int[] gel = getGelColor(blockEntity, gelIndex);
-                        r = gel[0];
-                        g = gel[1];
-                        b = gel[2];
+                        r = Math.round(gelTarget[i * 3]);
+                        g = Math.round(gelTarget[i * 3 + 1]);
+                        b = Math.round(gelTarget[i * 3 + 2]);
                     } else {
                         r = rgbR;
                         g = rgbG;
@@ -483,17 +491,9 @@ public class verticalscrollerRenderer
 
                     renderStack.translate(pos[0], pos[1], pos[2]);
 
-                    Matrix4f matrix = renderStack.last().pose();
-                    Matrix3f normal = renderStack.last().normal();
-
-                    addVertex(beamConsumer, matrix, normal, wr, wg, wb, alpha,
-                            -0.09375F, 0.09375F, 0F);
-                    addVertex(beamConsumer, matrix, normal, wr, wg, wb, alpha,
-                            0.09375F, 0.09375F, 0F);
-                    addVertex(beamConsumer, matrix, normal, wr, wg, wb, alpha,
-                            0.09375F, -0.09375F, 0F);
-                    addVertex(beamConsumer, matrix, normal, wr, wg, wb, alpha,
-                            -0.09375F, -0.09375F, 0F);
+                    // Miolo claro da lente (mesma cor, mais clara, sem bloom): vai para a fila e é desenhado no fim do frame,
+                    // porque no buffer do beam o raymarch o cobria e, nos slices, ele variava com a posição do jogador.
+                    LensBloomCompat.queueLensCore(renderStack, wr, wg, wb, alpha, 0.09375F);
 
                     renderStack.popPose();
                 }
@@ -533,6 +533,23 @@ public class verticalscrollerRenderer
                         bloomStack.popPose();
                     }
                 });
+
+                // Um flare em cada lente (quad), na cor do gel que está na frente dela.
+                for (int i = 0; i < BEAM_POSITIONS.length; i++) {
+                    if (beamAlphas[i] <= 0) {
+                        continue;
+                    }
+                    float[] pos = BEAM_POSITIONS[i];
+                    renderStack.pushPose();
+                    renderStack.translate(cameraOffset.x, cameraOffset.y, cameraOffset.z);
+                    preparePoseStack(
+                            blockEntity, renderStack, facing, partialTick,
+                            isFlipped, blockstate, isHanging);
+                    renderStack.translate(pos[0], pos[1], pos[2]); // lentes voltadas para -Z local
+                    int color = (beamColors[i][0] << 16) | (beamColors[i][1] << 8) | beamColors[i][2];
+                    LensFlareCompat.submit(renderStack, color, 0.09375F, beamAlphas[i]);
+                    renderStack.popPose();
+                }
             }
 
             @Override
@@ -692,6 +709,16 @@ public class verticalscrollerRenderer
         float radius = (float) blockEntity.getFixture().getLightRadius();
         int lightIntensity = Math.max(0, Math.min(255, (int) intensity));
 
+        float[] lightGel = new float[BEAM_POSITIONS.length * 3];
+        for (int i = 0; i < BEAM_POSITIONS.length; i++) {
+            int[] gel = getGelColor(blockEntity, getGelIndexAtX(
+                    BEAM_POSITIONS[i][0], tapeOffset, blockEntity.getGelWidth()));
+            lightGel[i * 3] = gel[0];
+            lightGel[i * 3 + 1] = gel[1];
+            lightGel[i * 3 + 2] = gel[2];
+        }
+        ScrollerSmoothing.smooth(blockEntity, ScrollerSmoothing.CHANNEL_LIGHTS, lightGel);
+
         for (int i = 0; i < BEAM_POSITIONS.length; i++) {
             ColorPointLight light = set.lights[i];
             float[] beam = BEAM_POSITIONS[i];
@@ -742,10 +769,7 @@ public class verticalscrollerRenderer
             );
 
             // Exactamente el mismo gel que utiliza el beam en esta coordenada X.
-            int gelIndex = getGelIndexAtX(
-                    beam[0], tapeOffset, blockEntity.getGelWidth());
-
-            int[] gel = getGelColor(blockEntity, gelIndex);
+            int[] gel = {Math.round(lightGel[i * 3]), Math.round(lightGel[i * 3 + 1]), Math.round(lightGel[i * 3 + 2])};
             int color = makeLightColor(gel, lightIntensity);
 
             Vector3f hitPosition = new Vector3f(

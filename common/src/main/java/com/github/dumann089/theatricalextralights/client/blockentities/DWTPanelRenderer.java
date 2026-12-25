@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.github.dumann089.theatricalextralights.client.LensBloomCompat;
+import com.github.dumann089.theatricalextralights.client.LensFlareCompat;
 import dev.imabad.theatrical.TheatricalExpectPlatform;
 import dev.imabad.theatrical.blocks.HangableBlock;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -251,6 +252,26 @@ public class DWTPanelRenderer extends ExtraLightsRenderer<DWTPanelBlockEntity> {
                             bloomStack.popPose();
                         }
                     });
+
+                    // Um flare em cada quad (4 brancos e, se houver, 8 quentes).
+                    for (int i = 0; i < 4; i++) {
+                        int whiteInt = blockEntity.getSectionIntensity(i);
+                        if (whiteInt > 0) {
+                            submitPanelFlare(poseStack, offset, blockEntity, facing, partialTick, isFlipped, blockstate,
+                                    isHanging, (mainOffsets[i][0] + whiteW / 2f) / 16f,
+                                    (mainOffsets[i][1] + whiteH / 2f) / 16f, zWhite + BLOOM_Z_NUDGE,
+                                    0xFFFFFF, whiteW / 2f / 16f, whiteInt);
+                        }
+                        if (warmInt > 0) {
+                            int warm = (warmR << 16) | (warmG << 8) | warmB;
+                            for (float[][] side : new float[][][]{leftWarmOffsets, rightWarmOffsets}) {
+                                submitPanelFlare(poseStack, offset, blockEntity, facing, partialTick, isFlipped,
+                                        blockstate, isHanging, (side[i][0] + quadW / 2f) / 16f,
+                                        (side[i][1] + quadH / 2f) / 16f, z + BLOOM_Z_NUDGE,
+                                        warm, quadW / 2f / 16f, warmInt);
+                            }
+                        }
+                    }
                 }
 
                 @Override
@@ -370,5 +391,18 @@ public class DWTPanelRenderer extends ExtraLightsRenderer<DWTPanelBlockEntity> {
         int pan = blockEntity.getPan();
         poseStack.mulPose(Axis.YP.rotationDegrees(prevPan + (pan - prevPan) * partialTicks));
         poseStack.translate(-pans[0], -pans[1], -pans[2]);
+    }
+
+    /** Flare de um quad do painel; o painel emite em +Z e o flare espera -Z, então gira 180° em Y. */
+    private void submitPanelFlare(PoseStack poseStack, Vec3 offset, DWTPanelBlockEntity blockEntity, Direction facing,
+                                  float partialTick, boolean isFlipped, BlockState blockstate, boolean isHanging,
+                                  float x, float y, float z, int color, float lensSize, int intensity) {
+        poseStack.pushPose();
+        poseStack.translate(offset.x, offset.y, offset.z);
+        preparePoseStack(blockEntity, poseStack, facing, partialTick, isFlipped, blockstate, isHanging);
+        poseStack.translate(x, y, z);
+        poseStack.mulPose(Axis.YP.rotationDegrees(180));
+        LensFlareCompat.submit(poseStack, color, lensSize, intensity);
+        poseStack.popPose();
     }
 }

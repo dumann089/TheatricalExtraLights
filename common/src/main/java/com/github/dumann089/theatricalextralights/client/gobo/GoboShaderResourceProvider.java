@@ -35,7 +35,8 @@ public final class GoboShaderResourceProvider implements ResourceProvider {
             "rendertype_cutout",
             "rendertype_cutout_mipped",
             "rendertype_translucent",
-            "rendertype_tripwire"
+            "rendertype_tripwire",
+            "crowd_gpu"
     );
 
     private static final ConcurrentHashMap<String, Set<String>> PATCHED_PARTS =

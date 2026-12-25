@@ -1,5 +1,50 @@
 # Changelog
 
+## Version 1.5.9 (Released) — mc 1.20.1
+- Gobo Wheel: Added the `indexedGoboWheelAnimation` config option to enable or disable indexed gobo wheel animation (default: `true`).
+
+## Version 1.5.8 (Unreleased) — mc 1.20.1
+
+Crowd menu key is now J (K stays with the Show Recorder).
+
+- Lens flare on the horizontal scroller, vertical scroller, big scroller and DWT panel (one flare per cluster of lenses).
+- Camera depth of field rewritten: it now uses the real scene depth (it was being cleared before the effect ran), a thin-lens blur that grows with zoom and aperture, and a focus target (lock on entity or block, manual, or autofocus). New keys G/H/V/B/N/M; focus and aperture are synced so the jumbotron and switcher show the same focus.
+- Camera zoom and exposure are restored when you operate a camera again (and saved with the entity).
+- Jumbotron keeps updating while you operate the camera it shows, and its frame rate no longer drops with distance.
+- Lens flare on the big, horizontal and vertical scrollers and the DWT panel is now drawn per lens quad (was one per cluster).
+- Gel scroller modes (big, horizontal, vertical): lens colour/intensity and the projected light now fade smoothly with the same speed as the other fixtures (Colour Transition Speed), instead of jumping when the gel changes.
+- Gobo wheel follows the DMX value continuously (`goboPos`): each gobo is whole and static at its DMX point (`slot * 255 / (n - 1)`), and between two gobos part of each is shown. The integer slot (`getGobo()`) is unchanged. Fixtures without `goboPos` (Par56, LED Fountain) keep the timed animation. The Par Scroller colour wheel follows its DMX channel the same way.
+- Gobo wheel: the volumetric beam of the Scan, Mini Scan, Pro Spot, VL6C, Mini Spot, Profile 3 and Iris 700 also follows `goboPos` now (only the floor projection did before).
+- Video switcher cut is a true step: the new camera's zoom and exposure apply from the first frame.
+
+- Lens core (the whitish centre in the lens hole): the pure-colour quad keeps the Shimmer bloom, and the lighter core (same colour, much lighter, same size, no bloom) is now queued and drawn at the end of the frame. Before, it lived in the beam buffer, which the raymarch pass flushes before drawing (so the core was covered), and which depended on lazy-renderer order (distance) in slice beams.
+- Same lens core fix for the big, horizontal and vertical scrollers (each lens quad).
+- Lens flare size no longer changes with distance: it has a fixed world size (lens size x the Size option) instead of scaling with distance after a few blocks.
+- Lens flare Size option goes up to 10x (was 3x).
+- Shimmer bloom is softer (no more pixelated look): the mod swaps Shimmer's bloom post chain for `bloom_unreal_smooth.json` (bilinear first pass, two blur passes per level) with a composite that upsamples the low-res levels with a 3x3 tent filter.
+- Jumbotron picture no longer changes with the game window size: the feed pass uses a fixed 16:9 projection and copies the whole frame (before, a window narrower than 16:9 cropped and zoomed it). A camera you are operating still shows your own 16:9 crop.
+- Shimmer bloom blurrier: bigger blur radii, 1.5-texel tent upsample, and the bloom source (`HighLight`) is no longer pasted with a hard, stair-stepped edge (5x5 tent, alpha-weighted).
+- **Show Master is now the single animation tool** (Animation Synchronizer + Show Master merged). Click opens a menu with three tabs, each with play/stop: Cameras (pick each camera's recording, as before), Switchers (play/stop each video switcher's recorded sequence) and Crowd (the crowd's recorded sequence), plus Play all / Stop all for everything in the same server tick. Shift+click stops everything without opening the menu. The `animation_synchronizer` id is kept as a hidden alias of the same tool so existing items keep working.
+- Camera recordings now also save depth of field: focus mode (auto / target / manual distance), the focus target and the aperture, on every frame. A target (entity or block) is recorded as its world position and followed on playback, both in the camera menu playback and in the Show Master's synced playback. Old recordings still load (autofocus, f/2.8). Frames grew from 9 to 15 columns, so playback chunks are 450 frames (was 700) to stay under the packet size limit.
+
+
+
+- **Show Master (item)**: um clique dá play em todas as animações de uma vez (câmeras armadas, sequências de todos os Video
+  Switchers carregados e a sequência do público); agachado + clique para tudo.
+- **Depth of field nas câmeras**: desfoque com foco automático na câmera do operador, no feed do jumbotron e na mesa de corte.
+  Liga/desliga e intensidade na tela de configurações.
+- **Lens flare** agora é ocultado por blocos, entidades e qualquer coisa à frente (teste de profundidade).
+- **Público** é desenhado antes das beams (slice e raymarch), então elas não ficam mais atrás da multidão.
+- **Público (bloco Crowd Member)**: bloco com modelo de jogador, skin aleatória a cada colocação (48 skins), animações
+  individuais e dessincronizadas (tranquilo, música calma, festa, frenesi; em pé ou sentado), transição suave entre elas, olhar
+  fixo em jogador/entidade e menu global (tecla J) com gravador de sequências (REC/PLAY/LOOP), no molde do Video Switcher.
+- **Público em grupos (GPU)**: cada seção de chunk vira um buffer estático animado no shader (`crowd_gpu`), sem reenviar
+  vértices por quadro. Recebe a projeção do **gobo** e as luzes do **Shimmer**. Se falhar ou houver shader pack, volta ao
+  caminho por block entity (com lote único por quadro).
+- **Lens flare**: estrela de 8 raios nas lentes (cor/intensidade da fixture) com o bloom do Shimmer. Só aparece quando a câmera
+  olha direto pra lente (dentro do cone do feixe, lente perto do centro da tela, sem blocos no caminho). Configuração:
+  `lensFlare*` no JSON de config.
+
 ## Version 1.5.7 (Unreleased) — mc 1.20.1
 
 - New Curtain System with Images (With Roll and Wipe Modes)

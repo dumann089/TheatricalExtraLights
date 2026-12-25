@@ -58,7 +58,6 @@ public class MiniSpotGobosRenderer extends ExtraLightsFixtureRenderer<MiniSpotGo
     private final Map<MiniSpotGobosBlockEntity, float[]> structuralCache = new WeakHashMap<>();
     private final Map<MiniSpotGobosBlockEntity, Long> structuralCacheTicks = new WeakHashMap<>();
 
-    private final java.util.Map<MiniSpotGobosBlockEntity, GoboWheelAnimator> goboAnimators = new java.util.WeakHashMap<>();
 
 
     public MiniSpotGobosRenderer(BlockEntityRendererProvider.Context context) {
@@ -186,7 +185,7 @@ public class MiniSpotGobosRenderer extends ExtraLightsFixtureRenderer<MiniSpotGo
         if (blockEntity.getDisplayIntensity(partialTicks) <= 0) return;
 
         if (blockEntity.getGobo() >= 0) {
-            GoboWheelAnimator animator = goboAnimators.computeIfAbsent(blockEntity, k -> new GoboWheelAnimator());
+            GoboWheelAnimator animator = blockEntity.getGoboAnimator();
 
             Vec3 localLensOffset = new Vec3(0.5f, 0.406F, 0.312F);
             float[] panPivot = blockEntity.getFixture().getPanRotationPosition();

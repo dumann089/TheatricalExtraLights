@@ -2,6 +2,7 @@ package com.github.dumann089.theatricalextralights.entities;
 
 import com.github.dumann089.theatricalextralights.items.Items;
 import dev.architectury.networking.NetworkManager;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
@@ -24,6 +25,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -61,6 +63,16 @@ public class BroadcastCameraEntity extends Entity {
     private static final EntityDataAccessor<Integer> DATA_ASPECT =
             SynchedEntityData.defineId(BroadcastCameraEntity.class, EntityDataSerializers.INT);
 
+    // Foco e abertura (ver CameraFocus): sincronizados para o jumbotron e a mesa de corte verem o mesmo foco.
+    private static final EntityDataAccessor<Integer> DATA_FOCUS_ENTITY =
+            SynchedEntityData.defineId(BroadcastCameraEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Optional<BlockPos>> DATA_FOCUS_POINT =
+            SynchedEntityData.defineId(BroadcastCameraEntity.class, EntityDataSerializers.OPTIONAL_BLOCK_POS);
+    private static final EntityDataAccessor<Float> DATA_FOCUS_DISTANCE =
+            SynchedEntityData.defineId(BroadcastCameraEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> DATA_APERTURE =
+            SynchedEntityData.defineId(BroadcastCameraEntity.class, EntityDataSerializers.FLOAT);
+
     /** Quão rápido a velocidade do carrinho alcança a velocidade pedida (0..1 por tick). */
     private static final double ACCELERATION = 0.12;
     private static final double GRAVITY = 0.08;
@@ -95,6 +107,10 @@ public class BroadcastCameraEntity extends Entity {
         entityData.define(DATA_EXPOSURE, 0);
         entityData.define(DATA_NAME, "");
         entityData.define(DATA_ASPECT, 0);
+        entityData.define(DATA_FOCUS_ENTITY, -1);
+        entityData.define(DATA_FOCUS_POINT, Optional.empty());
+        entityData.define(DATA_FOCUS_DISTANCE, 0f);
+        entityData.define(DATA_APERTURE, CameraFocus.DEFAULT_APERTURE);
     }
 
     // ── Altura do tripé ──────────────────────────────────────────────────────
@@ -225,6 +241,18 @@ public class BroadcastCameraEntity extends Entity {
         entityData.set(DATA_EXPOSURE, Mth.clamp(exposureThirds, -9, 9));
     }
 
+    public CameraFocus getFocus() {
+        return new CameraFocus(entityData.get(DATA_FOCUS_ENTITY), entityData.get(DATA_FOCUS_POINT).orElse(null),
+                entityData.get(DATA_FOCUS_DISTANCE), entityData.get(DATA_APERTURE));
+    }
+
+    public void setFocus(CameraFocus focus) {
+        entityData.set(DATA_FOCUS_ENTITY, focus.entityId());
+        entityData.set(DATA_FOCUS_POINT, Optional.ofNullable(focus.point()));
+        entityData.set(DATA_FOCUS_DISTANCE, focus.distance());
+        entityData.set(DATA_APERTURE, focus.aperture());
+    }
+
     /** O tally fica aceso enquanto alguém opera a câmera. */
     public boolean isLive() {
         return !getPassengers().isEmpty();
@@ -267,6 +295,12 @@ public class BroadcastCameraEntity extends Entity {
         entityData.set(DATA_HEIGHT, Mth.clamp(tag.getFloat("TripodHeight"), getExtensionMin(), getExtensionMax()));
         setCameraName(tag.getString("CameraName"));
         setAspect(tag.getInt("Aspect"));
+        setOutput(tag.contains("Zoom") ? tag.getFloat("Zoom") : 1f, tag.getInt("Exposure"));
+        // O id de entidade muda ao recarregar o mundo, então o alvo em entidade não é salvo.
+        setFocus(new CameraFocus(-1,
+                tag.contains("FocusPoint") ? BlockPos.of(tag.getLong("FocusPoint")) : null,
+                tag.getFloat("FocusDistance"),
+                tag.contains("Aperture") ? tag.getFloat("Aperture") : CameraFocus.DEFAULT_APERTURE));
     }
 
     @Override
@@ -276,6 +310,14 @@ public class BroadcastCameraEntity extends Entity {
         tag.putFloat("TripodHeight", getTripodExtension());
         tag.putString("CameraName", getCameraName());
         tag.putInt("Aspect", getAspect());
+        tag.putFloat("Zoom", getOutputZoom());
+        tag.putInt("Exposure", getOutputExposure());
+        CameraFocus focus = getFocus();
+        if (focus.point() != null) {
+            tag.putLong("FocusPoint", focus.point().asLong());
+        }
+        tag.putFloat("FocusDistance", focus.distance());
+        tag.putFloat("Aperture", focus.aperture());
     }
 
     @Override
@@ -378,13 +420,21 @@ public class BroadcastCameraEntity extends Entity {
     // ── Reprodução automática (continua depois que o operador sai) ───────────
 
     /** Colunas de cada quadro gravado (mesmo formato das gravações do cliente). */
-    public static final int PLAYBACK_COLUMNS = 9;
+    public static final int PLAYBACK_COLUMNS = 15;
     public static final int MAX_PLAYBACK_FRAMES = 20 * 60 * 30;
     private static final int PB_YAW = 0;
     private static final int PB_PITCH = 1;
     private static final int PB_ZOOM = 2;
     private static final int PB_EXPOSURE = 3;
     private static final int PB_EXTENSION = 6;
+    // Depth of field gravado em cada quadro (as colunas 7 e 8 são o comando do carrinho).
+    /** 0 = autofoco, 1 = ponto no mundo (x, y, z), 2 = distância manual. */
+    public static final int PB_FOCUS_MODE = 9;
+    public static final int PB_FOCUS_X = 10;
+    public static final int PB_FOCUS_Y = 11;
+    public static final int PB_FOCUS_Z = 12;
+    public static final int PB_FOCUS_DIST = 13;
+    public static final int PB_APERTURE = 14;
     private static final int PB_MOVE_X = 7;
     private static final int PB_MOVE_Z = 8;
 
@@ -481,6 +531,10 @@ public class BroadcastCameraEntity extends Entity {
         setTripodExtension(playBuffer[base + PB_EXTENSION]);
         applyPlaybackExtras(playBuffer, base);
         setOutput(playBuffer[base + PB_ZOOM], Math.round(playBuffer[base + PB_EXPOSURE]));
+        setFocus(CameraFocus.fromRecording(playBuffer[base + PB_FOCUS_MODE], playBuffer[base + PB_FOCUS_X],
+                playBuffer[base + PB_FOCUS_Y], playBuffer[base + PB_FOCUS_Z], playBuffer[base + PB_FOCUS_DIST],
+                playBuffer[base + PB_APERTURE], getHeadPivot(1f, getTripodExtension()), getHeadYaw(),
+                getHeadPitch()));
         Vec3 velocity = new Vec3(playBuffer[base + PB_MOVE_X], 0, playBuffer[base + PB_MOVE_Z]);
         playTick++;
         if (playTick >= playTotal) {

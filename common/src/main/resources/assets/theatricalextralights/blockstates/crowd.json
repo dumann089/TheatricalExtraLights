@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "theatricalextralights:block/crowd" },
+    "facing=east":  { "model": "theatricalextralights:block/crowd" },
+    "facing=south": { "model": "theatricalextralights:block/crowd" },
+    "facing=west":  { "model": "theatricalextralights:block/crowd" }
+  }
+}

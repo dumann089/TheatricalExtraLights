@@ -117,7 +117,7 @@ public class FireworkLauncherRenderer extends ExtraLightsRenderer<FireworkLaunch
     }
 
     private boolean isWholeFixtureModel(FireworkPreset preset) {
-        return preset == FireworkPreset.SILVER_JET
+        return preset == FireworkPreset.SILVER_JET;
     }
 
     @Override

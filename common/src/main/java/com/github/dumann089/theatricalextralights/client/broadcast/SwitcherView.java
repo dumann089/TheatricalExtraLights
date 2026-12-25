@@ -86,6 +86,19 @@ public final class SwitcherView {
             return cached;
         }
 
+        /** Assume na hora o estado da câmera, sem suavização (corte seco = degrau, sem interpolar). */
+        void snapTo(BroadcastCameraEntity camera) {
+            smooth = true;
+            lastNanos = System.nanoTime();
+            yaw = camera.getHeadYaw();
+            pitch = camera.getHeadPitch();
+            zoom = camera.getOutputZoom();
+            extension = camera.getTripodExtension();
+            boomYaw = camera instanceof JibCameraEntity jib ? jib.getBoomYaw() : 0f;
+            boomPitch = camera instanceof JibCameraEntity jib ? jib.getBoomPitch() : 0f;
+            exposure = camera.getOutputExposure() / 3f;
+        }
+
         /** Posição e direção do sinal; null se a câmera não está disponível aqui. */
         BroadcastCameraSession.CameraState compute(float partialTick) {
             BroadcastCameraEntity camera = resolve();
@@ -103,14 +116,7 @@ public final class SwitcherView {
             }
             float targetExposure = camera.getOutputExposure() / 3f;
             if (!smooth) {
-                smooth = true;
-                yaw = camera.getHeadYaw();
-                pitch = camera.getHeadPitch();
-                zoom = camera.getOutputZoom();
-                extension = camera.getTripodExtension();
-                boomYaw = targetBoomYaw;
-                boomPitch = targetBoomPitch;
-                exposure = targetExposure;
+                snapTo(camera);
             } else {
                 float k = 1f - (float) Math.exp(-dt / 0.10f);
                 yaw += Mth.wrapDegrees(camera.getHeadYaw() - yaw) * k;
@@ -224,6 +230,11 @@ public final class SwitcherView {
         if (client.levelRenderer != null) {
             client.levelRenderer.allChanged();
         }
+    }
+
+    /** Câmera cujo sinal está sendo desenhado agora (passe extra ou programa da mesa); null se indisponível. */
+    public static BroadcastCameraEntity renderingCamera() {
+        return (extraFeed != null ? extraFeed : main).resolve();
     }
 
     /** Há um passe extra (jumbotron, fade ou aquecimento) desenhando o mundo de uma câmera agora. */
@@ -403,6 +414,12 @@ public final class SwitcherView {
     /** Corte seco: a câmera entra na hora. */
     public static void cut(UUID camera) {
         main.reset(camera);
+        // O FOV e a exposição são lidos antes de a câmera ser posicionada no quadro: se o estado só fosse assumido
+        // depois, o primeiro quadro do corte ainda sairia com o zoom e a exposição da câmera anterior.
+        BroadcastCameraEntity target = main.resolve();
+        if (target != null) {
+            main.snapTo(target);
+        }
         out.reset(null);
         dissolving = false;
         waitingForWorld = false;

@@ -61,7 +61,11 @@ public class ModNetworkHandler {
         CHANNEL.register(JumbotronConfigPacket.class, JumbotronConfigPacket::encode, JumbotronConfigPacket::decode, JumbotronConfigPacket::handle);
         CHANNEL.register(BroadcastCameraSettingsPacket.class, BroadcastCameraSettingsPacket::encode, BroadcastCameraSettingsPacket::decode, BroadcastCameraSettingsPacket::handle);
         CHANNEL.register(CameraSyncControlPacket.class, CameraSyncControlPacket::encode, CameraSyncControlPacket::decode, CameraSyncControlPacket::handle);
+        CHANNEL.register(ShowControlPacket.class, ShowControlPacket::encode, ShowControlPacket::decode, ShowControlPacket::handle);
+        CHANNEL.register(ShowStatusRequestPacket.class, ShowStatusRequestPacket::encode, ShowStatusRequestPacket::decode, ShowStatusRequestPacket::handle);
+        CHANNEL.register(ShowStatusPacket.class, ShowStatusPacket::encode, ShowStatusPacket::decode, ShowStatusPacket::handle);
         CHANNEL.register(CameraPlaybackPacket.class, CameraPlaybackPacket::encode, CameraPlaybackPacket::decode, CameraPlaybackPacket::handle);
+        CHANNEL.register(CameraFocusPacket.class, CameraFocusPacket::encode, CameraFocusPacket::decode, CameraFocusPacket::handle);
 
         CHANNEL.register(
                 ShowPlaybackPacket.class,

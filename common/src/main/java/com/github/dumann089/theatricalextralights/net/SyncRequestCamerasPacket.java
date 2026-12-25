@@ -3,7 +3,7 @@ package com.github.dumann089.theatricalextralights.net;
 import com.github.dumann089.theatricalextralights.blockentities.VideoSwitcherBlockEntity;
 import com.github.dumann089.theatricalextralights.entities.BroadcastCameraEntity;
 import com.github.dumann089.theatricalextralights.entities.JibCameraEntity;
-import com.github.dumann089.theatricalextralights.items.AnimationSynchronizerItem;
+import com.github.dumann089.theatricalextralights.items.ShowMasterItem;
 import dev.architectury.networking.NetworkManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -45,7 +45,7 @@ public class SyncRequestCamerasPacket {
     }
 
     private boolean allowed(ServerPlayer player) {
-        if (AnimationSynchronizerItem.isHolding(player)) {
+        if (ShowMasterItem.isHolding(player)) {
             return true;
         }
         return deskPos != null && player.distanceToSqr(Vec3.atCenterOf(deskPos)) <= 12.0 * 12.0

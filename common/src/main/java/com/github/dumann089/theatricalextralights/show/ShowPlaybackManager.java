@@ -43,6 +43,9 @@ public final class ShowPlaybackManager {
     private static final Map<UUID, Upload> UPLOADS = new HashMap<>();
     private static final Map<UUID, Playback> PLAYBACKS = new HashMap<>();
 
+    /** Shows já carregados pelo Show Master, esperando o disparo junto com o resto. */
+    private static final Map<UUID, Playback> ARMED = new HashMap<>();
+
     private static boolean registered;
 
     private ShowPlaybackManager() {
@@ -53,6 +56,7 @@ public final class ShowPlaybackManager {
         final int totalChunks;
         final boolean loop;
         final int createdTick;
+        boolean armOnly;
         final byte[][] chunks;
 
         int receivedCount;
@@ -106,7 +110,8 @@ public final class ShowPlaybackManager {
             ServerPlayer player,
             int totalSize,
             int totalChunks,
-            boolean loop
+            boolean loop,
+            boolean armOnly
     ) {
         if (!player.mayBuild()) return;
 
@@ -124,15 +129,9 @@ public final class ShowPlaybackManager {
             return;
         }
 
-        UPLOADS.put(
-                player.getUUID(),
-                new Upload(
-                        totalSize,
-                        totalChunks,
-                        loop,
-                        player.getServer().getTickCount()
-                )
-        );
+        Upload upload = new Upload(totalSize, totalChunks, loop, player.getServer().getTickCount());
+        upload.armOnly = armOnly;
+        UPLOADS.put(player.getUUID(), upload);
     }
 
     public static void acceptChunk(
@@ -212,7 +211,7 @@ public final class ShowPlaybackManager {
                 return;
             }
 
-            startPlayback(player, recording, upload.loop);
+            startPlayback(player, recording, upload.loop, upload.armOnly);
         } catch (IOException | RuntimeException e) {
             message(player, "Could not read show file.");
         }
@@ -221,7 +220,8 @@ public final class ShowPlaybackManager {
     private static void startPlayback(
             ServerPlayer player,
             ShowRecording recording,
-            boolean loop
+            boolean loop,
+            boolean armOnly
     ) {
         if (!player.mayBuild()) return;
 
@@ -318,15 +318,37 @@ public final class ShowPlaybackManager {
                 loop
         );
 
+        ARMED.put(ownerId, playback);
+
+        if (!armOnly) {
+            startArmed(player);
+        }
+    }
+
+    /** Dispara o show carregado. O Show Master chama no mesmo tick das câmeras, mesas e público. */
+    public static boolean startArmed(ServerPlayer player) {
+        UUID ownerId = player.getUUID();
+        Playback playback = ARMED.remove(ownerId);
+
+        if (playback == null || !player.mayBuild()) return false;
+
+        if (hasFixtureConflict(playback.level, playback.targets)) {
+            message(player, "Another show is already controlling one or more fixtures.");
+            return false;
+        }
+
+        playback.owner = player;
         PLAYBACKS.put(ownerId, playback);
         applyDueFrames(playback);
 
+        long matched = Arrays.stream(playback.targets).filter(java.util.Objects::nonNull).count();
         message(
                 player,
-                "Playing: " + recording.name
-                        + " (" + matched + "/" + recording.fixtures.size()
+                "Playing: " + playback.recording.name
+                        + " (" + matched + "/" + playback.recording.fixtures.size()
                         + " fixtures)"
         );
+        return true;
     }
 
     private static ServerLevel resolveRecordingLevel(
@@ -438,6 +460,7 @@ public final class ShowPlaybackManager {
         if (playerId == null) return;
 
         PLAYBACKS.remove(playerId);
+        ARMED.remove(playerId);
         UPLOADS.remove(playerId);
         ShowFixturePlaybackLock.release(playerId);
     }
@@ -460,6 +483,7 @@ public final class ShowPlaybackManager {
             ServerPlayer owner = server.getPlayerList().getPlayer(ownerId);
 
             if (owner == null) {
+                ARMED.remove(ownerId);
                 iterator.remove();
                 ShowFixturePlaybackLock.release(ownerId);
                 continue;

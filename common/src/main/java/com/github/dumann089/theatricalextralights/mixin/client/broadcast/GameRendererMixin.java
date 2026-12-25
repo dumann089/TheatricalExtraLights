@@ -68,6 +68,30 @@ public abstract class GameRendererMixin {
         JumbotronFeed.beforeLevel((GameRenderer) (Object) this, partialTicks, nanoTime);
     }
 
+    /**
+     * Logo depois do mundo e ANTES de o Minecraft apagar a profundidade para desenhar a mão: é o único momento
+     * em que a profundidade da cena ainda existe para o depth of field.
+     */
+    @Inject(method = "renderLevel", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/LevelRenderer;renderLevel(Lcom/mojang/blaze3d/vertex/PoseStack;FJZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;)V",
+            shift = At.Shift.AFTER))
+    private void tel$captureSceneDepth(float partialTicks, long nanoTime, PoseStack poseStack, CallbackInfo ci) {
+        com.github.dumann089.theatricalextralights.client.camera.DepthOfField.captureDepth();
+    }
+
+    /**
+     * Fim de CADA renderização do mundo (câmera do operador, feed do jumbotron, passes da mesa de corte): é aqui que a
+     * imagem da câmera está pronta na tela principal, antes de ser copiada ou de receber HUD e barras.
+     */
+    @Inject(method = "renderLevel", at = @At("RETURN"))
+    private void tel$finishCameraImage(float partialTicks, long nanoTime, PoseStack poseStack, CallbackInfo ci) {
+        com.github.dumann089.theatricalextralights.client.camera.DepthOfField.apply();
+        BroadcastCameraSession session = BroadcastCameraSession.getActive();
+        if (session != null && !SwitcherView.isExtraPass() && session.camera() != null) {
+            JumbotronFeed.captureOperator(session.camera().getUUID(), session.getExposureEv());
+        }
+    }
+
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
     private void tel$broadcastZoom(Camera camera, float partialTick, boolean useFovSetting,
                                    CallbackInfoReturnable<Double> cir) {

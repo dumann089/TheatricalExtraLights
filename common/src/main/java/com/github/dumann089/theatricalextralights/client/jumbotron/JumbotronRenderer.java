@@ -42,7 +42,7 @@ public class JumbotronRenderer implements BlockEntityRenderer<JumbotronBlockEnti
 
     @Override
     public int getViewDistance() {
-        return 160;
+        return 512;
     }
 
     @Override

@@ -250,6 +250,7 @@ public class Blocks {
     public static final RegistrySupplier<Block> LED_FACADE = BLOCKS.register("led_facade", LedFacadeBlock::new);
     public static final RegistrySupplier<Block> VIDEO_SWITCHER_BLOCK = BLOCKS.register("video_switcher", VideoSwitcherBlock::new);
     public static final RegistrySupplier<Block> JUMBOTRON_BLOCK = BLOCKS.register("jumbotron", JumbotronBlock::new);
+    public static final RegistrySupplier<Block> CROWD = BLOCKS.register("crowd", CrowdBlock::new);
 
 
 

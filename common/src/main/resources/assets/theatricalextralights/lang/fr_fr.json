@@ -428,5 +428,13 @@
   "screen.laser_projector.state.idle": "Idle",
   "screen.laser_projector.state.prepared": "Prepared",
   "screen.laser_projector.state.playing": "Playing",
-  "screen.laser_projector.state.estop": "E-Stop"
+  "screen.laser_projector.state.estop": "E-Stop",
+  "tel.settings.tab.flare": "Flare",
+  "tel.settings.flare": "Lens flare",
+  "tel.settings.flare.occlusion": "Occlusion",
+  "tel.settings.flare.intensity": "Intensité",
+  "tel.settings.flare.size": "Taille",
+  "tel.settings.flare.axis": "Cône du faisceau",
+  "tel.settings.flare.gaze": "Cône de vision",
+  "tel.settings.flare.note": "Le flare n'apparaît que face à la lentille."
 }

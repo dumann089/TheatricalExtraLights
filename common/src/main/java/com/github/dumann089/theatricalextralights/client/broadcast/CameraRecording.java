@@ -1,5 +1,7 @@
 package com.github.dumann089.theatricalextralights.client.broadcast;
 
+import com.github.dumann089.theatricalextralights.entities.BroadcastCameraEntity;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -21,7 +23,16 @@ public class CameraRecording {
     public static final int EXTENSION = 6;   // altura do tripé / comprimento do braço
     public static final int MOVE_X = 7;      // comando de velocidade do carrinho (blocos por tick)
     public static final int MOVE_Z = 8;
-    public static final int COLUMNS = 9;
+    // Depth of field: modo (0 auto, 1 ponto no mundo, 2 distância manual), ponto, distância e abertura (número f).
+    public static final int FOCUS_MODE = BroadcastCameraEntity.PB_FOCUS_MODE;
+    public static final int FOCUS_X = BroadcastCameraEntity.PB_FOCUS_X;
+    public static final int FOCUS_Y = BroadcastCameraEntity.PB_FOCUS_Y;
+    public static final int FOCUS_Z = BroadcastCameraEntity.PB_FOCUS_Z;
+    public static final int FOCUS_DIST = BroadcastCameraEntity.PB_FOCUS_DIST;
+    public static final int APERTURE = BroadcastCameraEntity.PB_APERTURE;
+    public static final int COLUMNS = BroadcastCameraEntity.PLAYBACK_COLUMNS;
+    /** Gravações antigas, de antes do depth of field, têm só estas colunas. */
+    public static final int LEGACY_COLUMNS = 9;
 
     public int version = 1;
     public String name = "";
@@ -48,11 +59,26 @@ public class CameraRecording {
             return false;
         }
         for (float[] frame : frames) {
-            if (frame == null || frame.length != COLUMNS) {
+            if (frame == null || (frame.length != COLUMNS && frame.length != LEGACY_COLUMNS)) {
                 return false;
             }
         }
         return true;
+    }
+
+    /**
+     * Completa as gravações antigas (9 colunas) com o depth of field no padrão: autofoco e abertura f/2.8.
+     * As novas já vêm completas e não mudam.
+     */
+    public void upgrade() {
+        for (int i = 0; i < frames.size(); i++) {
+            float[] frame = frames.get(i);
+            if (frame.length == LEGACY_COLUMNS) {
+                float[] full = java.util.Arrays.copyOf(frame, COLUMNS);
+                full[APERTURE] = com.github.dumann089.theatricalextralights.entities.CameraFocus.DEFAULT_APERTURE;
+                frames.set(i, full);
+            }
+        }
     }
 
     public static String clock(float seconds) {

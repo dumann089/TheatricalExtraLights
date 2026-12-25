@@ -260,6 +260,9 @@ public class BlockEntities {
     public static final RegistrySupplier<BlockEntityType<JumbotronBlockEntity>> JUMBOTRON =
             BLOCK_ENTITIES.register("jumbotron",
                     () -> BlockEntityType.Builder.of(JumbotronBlockEntity::new, Blocks.JUMBOTRON_BLOCK.get()).build(null));
+    public static final RegistrySupplier<BlockEntityType<CrowdBlockEntity>> CROWD =
+            BLOCK_ENTITIES.register("crowd",
+                    () -> BlockEntityType.Builder.of(CrowdBlockEntity::new, Blocks.CROWD.get()).build(null));
 
     public static void init(){
         BLOCK_ENTITIES.register();

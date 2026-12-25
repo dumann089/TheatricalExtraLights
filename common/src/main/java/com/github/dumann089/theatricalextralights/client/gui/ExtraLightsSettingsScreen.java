@@ -27,6 +27,8 @@ public class ExtraLightsSettingsScreen extends Screen {
     private static final int PANEL_WIDTH = 330;
     private static final int PANEL_PADDING = 10;
     private static final int COLUMN_GAP = 6;
+    /** Espaço entre abas (menor que COLUMN_GAP: com 6 abas os rótulos precisam de largura). */
+    private static final int TAB_COLUMN_GAP = 2;
 
     /** Bande reservee au titre, en haut du panneau. */
     private static final int TITLE_BAND = 22;
@@ -55,9 +57,11 @@ public class ExtraLightsSettingsScreen extends Screen {
     private static final int TAB_SPOT = 2;
     private static final int TAB_LASER = 3;
     private static final int TAB_FLAMES = 4;
+    private static final int TAB_FLARE = 5;
 
     private static final String[] TAB_KEYS = {
-            "tel.settings.tab.general", "tel.settings.tab.beam", "tel.settings.tab.spot", "tel.settings.tab.laser", "tel.settings.tab.flames"
+            "tel.settings.tab.general", "tel.settings.tab.beam", "tel.settings.tab.spot", "tel.settings.tab.laser", "tel.settings.tab.flames",
+            "tel.settings.tab.flare"
     };
 
     private static final String[] ENGINES = {"RAYMARCH", "TEXTURE_CONE", "LEGACY_SLICES"};
@@ -102,11 +106,11 @@ public class ExtraLightsSettingsScreen extends Screen {
         int half = (contentWidth - COLUMN_GAP) / 2;
         int y = panelTop + TITLE_BAND;
 
-        int tabWidth = (contentWidth - COLUMN_GAP * (TAB_KEYS.length - 1)) / TAB_KEYS.length;
+        int tabWidth = (contentWidth - TAB_COLUMN_GAP * (TAB_KEYS.length - 1)) / TAB_KEYS.length;
         for (int t = 0; t < TAB_KEYS.length; t++) {
             final int target = t;
             addRenderableWidget(Button.builder(tabLabel(TAB_KEYS[t], target), b -> switchTab(target))
-                    .bounds(contentLeft + (tabWidth + COLUMN_GAP) * t, y, tabWidth, widgetHeight).build());
+                    .bounds(contentLeft + (tabWidth + TAB_COLUMN_GAP) * t, y, tabWidth, widgetHeight).build());
         }
 
         y += widgetHeight + TAB_GAP;
@@ -116,6 +120,7 @@ public class ExtraLightsSettingsScreen extends Screen {
             case TAB_SPOT -> buildSpotTab(y, half);
             case TAB_LASER -> buildLaserTab(y, half);
             case TAB_FLAMES -> buildFlamesTab(y, half);
+            case TAB_FLARE -> buildFlareTab(y, half);
             default -> buildBeamTab(y, half);
         }
 
@@ -276,6 +281,46 @@ public class ExtraLightsSettingsScreen extends Screen {
         addRenderableWidget(slider(contentLeft, y, contentWidth, "tel.settings.gobosurfacetint",
                 0f, 1f, TheatricalExtraLightsConfig.getGoboSurfaceTint(), 2, "",
                 TheatricalExtraLightsConfig::setGoboSurfaceTint));
+    }
+
+    // Onglet Flare ---------------------------------------------------------
+
+    private void buildFlareTab(int y, int half) {
+        addRenderableWidget(toggle(contentLeft, y, half, "tel.settings.flare",
+                TheatricalExtraLightsConfig::isLensFlareEnabled,
+                TheatricalExtraLightsConfig::setLensFlareEnabled));
+        addRenderableWidget(toggle(contentLeft + half + COLUMN_GAP, y, half, "tel.settings.flare.occlusion",
+                TheatricalExtraLightsConfig::isLensFlareOcclusion,
+                TheatricalExtraLightsConfig::setLensFlareOcclusion));
+        y += widgetHeight + rowGap;
+
+        addRenderableWidget(slider(contentLeft, y, contentWidth, "tel.settings.flare.intensity",
+                0f, 4f, TheatricalExtraLightsConfig.getLensFlareIntensity(), 2, " x",
+                TheatricalExtraLightsConfig::setLensFlareIntensity));
+        y += widgetHeight + rowGap;
+
+        addRenderableWidget(slider(contentLeft, y, contentWidth, "tel.settings.flare.size",
+                0.2f, TheatricalExtraLightsConfig.LENS_FLARE_SIZE_MAX, TheatricalExtraLightsConfig.getLensFlareSize(), 2, " x",
+                TheatricalExtraLightsConfig::setLensFlareSize));
+        y += widgetHeight + rowGap;
+
+        addRenderableWidget(slider(contentLeft, y, contentWidth, "tel.settings.flare.axis",
+                5f, 80f, TheatricalExtraLightsConfig.getLensFlareAxisAngle(), 0, "\u00b0",
+                TheatricalExtraLightsConfig::setLensFlareAxisAngle));
+        y += widgetHeight + rowGap;
+
+        addRenderableWidget(slider(contentLeft, y, contentWidth, "tel.settings.flare.gaze",
+                5f, 90f, TheatricalExtraLightsConfig.getLensFlareGazeAngle(), 0, "\u00b0",
+                TheatricalExtraLightsConfig::setLensFlareGazeAngle));
+        y += widgetHeight + rowGap;
+
+        // depth of field das câmeras (operador, jumbotron, mesa de corte)
+        addRenderableWidget(toggle(contentLeft, y, half, "tel.settings.dof",
+                TheatricalExtraLightsConfig::isCameraDofEnabled,
+                TheatricalExtraLightsConfig::setCameraDofEnabled));
+        addRenderableWidget(slider(contentLeft + half + COLUMN_GAP, y, half, "tel.settings.dof.strength",
+                0.2f, 3f, TheatricalExtraLightsConfig.getCameraDofStrength(), 2, " x",
+                TheatricalExtraLightsConfig::setCameraDofStrength));
     }
 
     // Onglet Laser ---------------------------------------------------------
@@ -457,6 +502,9 @@ public class ExtraLightsSettingsScreen extends Screen {
                     contentLeft, noteY, COLOR_NOTE, false);
         } else if (tab == TAB_FLAMES) {
             graphics.drawString(this.font, Component.translatable("tel.settings.flames.note"),
+                    contentLeft, noteY, COLOR_NOTE, false);
+        } else if (tab == TAB_FLARE) {
+            graphics.drawString(this.font, Component.translatable("tel.settings.flare.note"),
                     contentLeft, noteY, COLOR_NOTE, false);
         }
 

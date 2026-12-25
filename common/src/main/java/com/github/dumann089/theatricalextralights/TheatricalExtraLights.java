@@ -70,6 +70,7 @@ public class TheatricalExtraLights {
         FixtureTrackerItem.registerEvents();
         com.github.dumann089.theatricalextralights.util.FixtureTrackingRegistry.registerEvents();
         ModNetworking.register();
+        com.github.dumann089.theatricalextralights.crowd.CrowdNet.register();
         RollCurtainNetwork.register();
         RollCurtainTransitionNetwork.register();
         com.github.dumann089.theatricalextralights.blockentities.VideoSwitcherBlockEntity.registerEvents();

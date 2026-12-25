@@ -7,7 +7,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.logging.LogUtils;
 import dev.imabad.theatrical.compat.ModCompat;
+import com.github.dumann089.theatricalextralights.client.blockentities.ExtraLightsFixtureRenderer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlas;
@@ -15,6 +17,9 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 import org.slf4j.Logger;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public final class LensBloomCompat {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -146,6 +151,65 @@ public final class LensBloomCompat {
                 size,
                 size
         );
+    }
+
+    /** Miolo claro da lente, à espera do fim do frame (ver {@link #queueLensCore}). */
+    private record LensCore(Matrix4f pose, int r, int g, int b, int a, float size, long stamp) {
+    }
+
+    private static final List<LensCore> LENS_CORES = new ArrayList<>();
+    private static final long LENS_CORE_MAX_AGE_NANOS = 500_000_000L;
+    /** Empurra o miolo para a frente (as lentes olham para -Z local), para não brigar com o quad da lente no depth. */
+    private static final float LENS_CORE_FRONT_NUDGE = 0.001f;
+
+    /**
+     * Enfileira o miolo mais claro da lente: mesma cor e mesmo tamanho do quad de cor pura, só que mais clara, e SEM
+     * bloom (o bloom fica só com o quad de cor pura, via {@link #renderBloomedQuad}).
+     *
+     * <p>Ele é desenhado no fim do frame ({@link #flushLensCores}), e não no buffer do beam: o raymarch descarrega os
+     * buffers pendentes antes de desenhar (para capturar a profundidade) e a ordem dos lazy renderers muda com a
+     * distância, então um quad no buffer do beam ficava coberto pelo raymarch e, nos slices, aparecia ou sumia conforme
+     * a posição do jogador.
+     */
+    public static void queueLensCore(PoseStack poseStack, int r, int g, int b, int a, float size) {
+        if (a <= 0) {
+            return;
+        }
+        if (LENS_CORES.size() > 8192) {
+            LENS_CORES.clear();
+        }
+        Matrix4f pose = new Matrix4f(poseStack.last().pose()).translate(0f, 0f, -LENS_CORE_FRONT_NUDGE);
+        LENS_CORES.add(new LensCore(pose, r, g, b, a, size, System.nanoTime()));
+    }
+
+    /** Desenha os miolos enfileirados, por cima de tudo e sem bloom. Chamado no fim do renderWorldLast. */
+    public static void flushLensCores() {
+        if (LENS_CORES.isEmpty()) {
+            return;
+        }
+        List<LensCore> batch = new ArrayList<>(LENS_CORES);
+        LENS_CORES.clear();
+
+        long now = System.nanoTime();
+        MultiBufferSource.BufferSource source = Minecraft.getInstance().renderBuffers().bufferSource();
+        RenderType type = Beam2DRenderTypes.getBeam();
+        VertexConsumer consumer = source.getBuffer(type);
+        boolean any = false;
+        for (LensCore core : batch) {
+            if (now - core.stamp() > LENS_CORE_MAX_AGE_NANOS) {
+                continue;
+            }
+            Matrix4f m = core.pose();
+            float s = core.size();
+            ExtraLightsFixtureRenderer.addBeamVertex(consumer, m, core.r(), core.g(), core.b(), core.a(), -s, s, 0f);
+            ExtraLightsFixtureRenderer.addBeamVertex(consumer, m, core.r(), core.g(), core.b(), core.a(), s, s, 0f);
+            ExtraLightsFixtureRenderer.addBeamVertex(consumer, m, core.r(), core.g(), core.b(), core.a(), s, -s, 0f);
+            ExtraLightsFixtureRenderer.addBeamVertex(consumer, m, core.r(), core.g(), core.b(), core.a(), -s, -s, 0f);
+            any = true;
+        }
+        if (any) {
+            source.endBatch(type);
+        }
     }
 
     /** Multiple bloom quads in one post-processing submission. */

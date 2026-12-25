@@ -2,6 +2,12 @@ package com.github.dumann089.theatricalextralights.client.broadcast;
 
 import com.github.dumann089.theatricalextralights.TheatricalExtraLights;
 import com.github.dumann089.theatricalextralights.client.ModKeybinds;
+import com.github.dumann089.theatricalextralights.client.camera.DepthOfField;
+import com.github.dumann089.theatricalextralights.entities.CameraFocus;
+import com.github.dumann089.theatricalextralights.net.CameraFocusPacket;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import com.github.dumann089.theatricalextralights.client.followspot.FollowspotInputHelper;
 import com.github.dumann089.theatricalextralights.entities.BroadcastCameraEntity;
 import com.github.dumann089.theatricalextralights.entities.JibCameraEntity;
@@ -30,6 +36,7 @@ import java.io.IOException;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -120,6 +127,11 @@ public final class BroadcastCameraSession {
     private float exposureDisplay;
     private PostChain exposureChain;
 
+    /** Foco da câmera operada: vale na hora aqui e vai ao servidor para os outros. */
+    private CameraFocus focus;
+    /** O foco mudou por causa de uma gravação e ainda não foi ao servidor. */
+    private boolean focusDirty;
+
     private boolean hudHidden;
     private boolean savedHideGui;
 
@@ -159,6 +171,11 @@ public final class BroadcastCameraSession {
         this.yaw = this.yawTarget = camera.getHeadYaw();
         this.pitch = this.pitchTarget = camera.getHeadPitch();
         this.heightDisplay = camera.getTripodExtension();
+        // Retoma a lente como ficou na última operação.
+        this.zoom = this.zoomTarget = Mth.clamp(camera.getOutputZoom(), ZOOM_MIN, ZOOM_MAX);
+        this.exposureThirds = camera.getOutputExposure();
+        this.exposureDisplay = exposureThirds / 3f;
+        this.focus = camera.getFocus();
         this.jib = camera instanceof JibCameraEntity;
         if (camera instanceof JibCameraEntity jibCamera) {
             this.boomYaw = jibCamera.getBoomYaw();
@@ -245,6 +262,8 @@ public final class BroadcastCameraSession {
         }
         exitPending = true;
         closePauseTicks = 5;
+        // O envio periódico pode estar atrasado: manda o estado final antes de descer.
+        session.sendAim();
         ModNetworkHandler.CHANNEL.sendToServer(new BroadcastCameraExitPacket(session.entityId));
         stop();
     }
@@ -599,7 +618,37 @@ public final class BroadcastCameraSession {
         frame[CameraRecording.EXTENSION] = camera.getTripodExtension();
         frame[CameraRecording.MOVE_X] = (float) lastControl.x;
         frame[CameraRecording.MOVE_Z] = (float) lastControl.z;
+        recordFocus(frame);
         recording.frames.add(frame);
+    }
+
+    /**
+     * Grava o depth of field do quadro: modo de foco, alvo e abertura. Um alvo (entidade ou bloco) é gravado como a
+     * posição dele no mundo naquele tick; na reprodução o foco segue essa posição.
+     */
+    private void recordFocus(float[] frame) {
+        frame[CameraRecording.APERTURE] = focus.aperture();
+        Minecraft minecraft = Minecraft.getInstance();
+        Vec3 target = null;
+        if (focus.entityId() >= 0 && minecraft.level != null) {
+            Entity entity = minecraft.level.getEntity(focus.entityId());
+            if (entity != null) {
+                target = entity.getEyePosition();
+            }
+        } else if (focus.point() != null) {
+            target = Vec3.atCenterOf(focus.point());
+        }
+        if (target != null) {
+            frame[CameraRecording.FOCUS_MODE] = CameraFocus.RECORDED_POINT;
+            frame[CameraRecording.FOCUS_X] = (float) target.x;
+            frame[CameraRecording.FOCUS_Y] = (float) target.y;
+            frame[CameraRecording.FOCUS_Z] = (float) target.z;
+        } else if (focus.distance() > 0f && focus.entityId() < 0) {
+            frame[CameraRecording.FOCUS_MODE] = CameraFocus.RECORDED_MANUAL;
+            frame[CameraRecording.FOCUS_DIST] = focus.distance();
+        } else {
+            frame[CameraRecording.FOCUS_MODE] = CameraFocus.RECORDED_AUTO;
+        }
     }
 
     private void stopRecording() {
@@ -734,12 +783,30 @@ public final class BroadcastCameraSession {
         exposureThirds = Mth.clamp(Math.round(weight >= 1f ? recordedExposure
                 : Mth.lerp(weight, playFrom[3], recordedExposure)), -EXPOSURE_MAX_THIRDS, EXPOSURE_MAX_THIRDS);
 
+        applyRecordedFocus(a);
+
         if (jib) {
             float recordedBoomYaw = Mth.lerp(t, a[CameraRecording.BOOM_YAW], b[CameraRecording.BOOM_YAW]);
             boomYaw = Mth.wrapDegrees(blendAngle(playFrom[4], recordedBoomYaw, weight));
             float recordedBoomPitch = Mth.lerp(t, a[CameraRecording.BOOM_PITCH], b[CameraRecording.BOOM_PITCH]);
             boomPitch = Mth.clamp(weight >= 1f ? recordedBoomPitch : Mth.lerp(weight, playFrom[5], recordedBoomPitch),
                     JibCameraEntity.BOOM_PITCH_MIN, JibCameraEntity.BOOM_PITCH_MAX);
+        }
+    }
+
+    /** O foco e a abertura gravados valem na hora (não são interpolados); o envio ao servidor sai no ciclo normal. */
+    private void applyRecordedFocus(float[] frame) {
+        BroadcastCameraEntity camera = camera();
+        if (camera == null) {
+            return;
+        }
+        CameraFocus recorded = CameraFocus.fromRecording(frame[CameraRecording.FOCUS_MODE],
+                frame[CameraRecording.FOCUS_X], frame[CameraRecording.FOCUS_Y], frame[CameraRecording.FOCUS_Z],
+                frame[CameraRecording.FOCUS_DIST], frame[CameraRecording.APERTURE],
+                camera.getHeadPivot(1f, camera.getTripodExtension()), yaw, pitch);
+        if (!recorded.equals(focus)) {
+            focus = recorded;
+            focusDirty = true;
         }
     }
 
@@ -798,11 +865,73 @@ public final class BroadcastCameraSession {
         }
         if (--sendCooldown <= 0) {
             sendCooldown = SEND_INTERVAL_TICKS;
-            ModNetworkHandler.CHANNEL.sendToServer(new BroadcastCameraAimPacket(entityId, Mth.wrapDegrees(yaw), pitch, zoom, exposureThirds));
+            sendAim();
+            if (focusDirty) {
+                focusDirty = false;
+                ModNetworkHandler.CHANNEL.sendToServer(new CameraFocusPacket(entityId, focus));
+            }
             if (jib) {
                 ModNetworkHandler.CHANNEL.sendToServer(new JibCameraBoomPacket(entityId, boomYaw, boomPitch));
             }
         }
+    }
+
+    private void sendAim() {
+        ModNetworkHandler.CHANNEL.sendToServer(
+                new BroadcastCameraAimPacket(entityId, Mth.wrapDegrees(yaw), pitch, zoom, exposureThirds));
+    }
+
+    // ── Foco ─────────────────────────────────────────────────────────────────
+
+    public CameraFocus focus() {
+        return focus;
+    }
+
+    /** Câmera que está sendo operada; null se ela sumiu. */
+    public BroadcastCameraEntity camera() {
+        return getCamera(Minecraft.getInstance());
+    }
+
+    private void applyFocus(CameraFocus next) {
+        focus = next;
+        ModNetworkHandler.CHANNEL.sendToServer(new CameraFocusPacket(entityId, next));
+    }
+
+    /** Trava o foco no que está no centro do quadro: entidade é seguida, bloco fica fixo. */
+    public void lockFocus() {
+        if (playing != null) {
+            return; // a gravação em reprodução manda no foco
+        }
+        HitResult hit = DepthOfField.pick(Minecraft.getInstance());
+        if (hit instanceof EntityHitResult entityHit) {
+            applyFocus(focus.onEntity(entityHit.getEntity().getId()));
+        } else if (hit instanceof BlockHitResult blockHit && hit.getType() != HitResult.Type.MISS) {
+            applyFocus(focus.onPoint(blockHit.getBlockPos()));
+        }
+    }
+
+    public void autoFocus() {
+        if (playing != null) {
+            return;
+        }
+        applyFocus(focus.auto());
+    }
+
+    /** Foco manual: parte da distância atual e anda em passos proporcionais. */
+    public void nudgeFocus(int steps) {
+        BroadcastCameraEntity camera = camera();
+        if (camera == null || playing != null) {
+            return;
+        }
+        float from = focus.distance() > 0f ? focus.distance() : DepthOfField.currentDistance(camera.getUUID());
+        applyFocus(focus.manual(from * (float) Math.pow(1.08, steps)));
+    }
+
+    public void stepAperture(int steps) {
+        if (playing != null) {
+            return;
+        }
+        applyFocus(focus.stepAperture(steps));
     }
 
     private BroadcastCameraEntity getCamera(Minecraft minecraft) {

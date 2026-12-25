@@ -21,6 +21,15 @@ public interface HasGobo extends HasExtendedBeamChannels {
 
     GoboWheelAnimator getGoboAnimator();
 
+    /**
+     * Posição contínua da roda em slots (0..n-1), função direta do DMX: nos valores inteiros o gobo aparece inteiro
+     * e estático, entre eles aparece parte de cada vizinho. NaN (padrão) = a fixture não tem {@code goboPos} e a roda
+     * continua animando por tempo de um slot para o outro (Par56, LED Fountain).
+     */
+    default float getGoboPos() {
+        return Float.NaN;
+    }
+
     /** Duración de transición por posición de rueda, en milisegundos. */
     default long getGoboWheelStepDurationMs() {
         return 150L;

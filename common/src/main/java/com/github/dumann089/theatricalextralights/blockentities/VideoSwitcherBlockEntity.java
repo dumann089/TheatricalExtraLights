@@ -237,6 +237,56 @@ public class VideoSwitcherBlockEntity extends BlockEntity {
         syncToClients();
     }
 
+    /** Toca (ou para) a sequência de TODOS os switchers carregados deste mundo, no mesmo tick. Devolve quantos agiram. */
+    public static int playAll(net.minecraft.server.level.ServerLevel level, boolean play) {
+        int n = 0;
+        long now = level.getGameTime();
+        for (VideoSwitcherBlockEntity desk : ALL) {
+            if (desk.level != level || desk.isRemoved()) {
+                continue;
+            }
+            if (play) {
+                if (desk.getSequenceSize() > 0) {
+                    desk.startPlaying(now);
+                    n++;
+                }
+            } else if (desk.isPlaying()) {
+                desk.stopPlaying();
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** Toca (ou para) a sequência de um switcher carregado neste mundo. Devolve true se havia o que tocar ou parar. */
+    public static boolean playOne(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos, boolean play) {
+        if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof VideoSwitcherBlockEntity desk)
+                || desk.isRemoved()) {
+            return false;
+        }
+        if (play) {
+            if (desk.getSequenceSize() > 0) {
+                desk.startPlaying(level.getGameTime());
+                return true;
+            }
+        } else if (desk.isPlaying()) {
+            desk.stopPlaying();
+            return true;
+        }
+        return false;
+    }
+
+    /** Switchers carregados deste mundo (para o menu do Show Master). */
+    public static java.util.List<VideoSwitcherBlockEntity> loadedIn(net.minecraft.server.level.ServerLevel level) {
+        java.util.List<VideoSwitcherBlockEntity> list = new java.util.ArrayList<>();
+        for (VideoSwitcherBlockEntity desk : ALL) {
+            if (desk.level == level && !desk.isRemoved()) {
+                list.add(desk);
+            }
+        }
+        return list;
+    }
+
     public void stopPlaying() {
         if (!playing) {
             return;

@@ -55,7 +55,6 @@ public class Profile3GoboRenderer extends ExtraLightsFixtureRenderer<Profile3Gob
     private final WeakHashMap<Profile3GoboBlockEntity, VolumetricBeamRenderer> volumetricRenderers = new WeakHashMap<>();
 
 
-    private final Map<Profile3GoboBlockEntity, GoboWheelAnimator> goboAnimators = new WeakHashMap<>();
 
 
     private final Map<Profile3GoboBlockEntity, float[]> structuralCache = new WeakHashMap<>();
@@ -186,7 +185,7 @@ public class Profile3GoboRenderer extends ExtraLightsFixtureRenderer<Profile3Gob
         if (blockEntity.getIntensity() <= 0) return;
 
         if (blockEntity.getGobo() >= 0) {
-            GoboWheelAnimator animator = goboAnimators.computeIfAbsent(blockEntity, k -> new GoboWheelAnimator());
+            GoboWheelAnimator animator = blockEntity.getGoboAnimator();
             Vec3 localLensOffset = new Vec3(0.5f, 0.950f, -0.1075f);
             float[] panPivot = blockEntity.getFixture().getPanRotationPosition();
             float[] tiltPivot = blockEntity.getFixture().getTiltRotationPosition();

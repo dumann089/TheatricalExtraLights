@@ -57,7 +57,6 @@ public class Iris700GoboRenderer extends ExtraLightsFixtureRenderer<Iris700GoboB
     private final WeakHashMap<Iris700GoboBlockEntity, VolumetricBeamRenderer> volumetricRenderers = new WeakHashMap<>();
 
 
-    private final java.util.Map<Iris700GoboBlockEntity, GoboWheelAnimator> goboAnimators = new java.util.WeakHashMap<>();
 
 
     private final Map<Iris700GoboBlockEntity, float[]> structuralCache = new WeakHashMap<>();
@@ -188,7 +187,7 @@ public class Iris700GoboRenderer extends ExtraLightsFixtureRenderer<Iris700GoboB
         if (blockEntity.getDisplayIntensity(partialTicks) <= 0) return;
 
         if (blockEntity.getGobo() >= 0) {
-            GoboWheelAnimator animator = goboAnimators.computeIfAbsent(blockEntity, k -> new GoboWheelAnimator());
+            GoboWheelAnimator animator = blockEntity.getGoboAnimator();
             Vec3 localLensOffset = new Vec3(0.5f, 1.031f, 0.0f);
             float[] panPivot = blockEntity.getFixture().getPanRotationPosition();
             float[] tiltPivot = blockEntity.getFixture().getTiltRotationPosition();

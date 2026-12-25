@@ -46,6 +46,7 @@ public final class CameraRecordingStore {
                 try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
                     CameraRecording recording = GSON.fromJson(reader, CameraRecording.class);
                     if (recording != null && recording.isValid() && recording.jib == jib) {
+                        recording.upgrade(); // gravações antigas ganham o depth of field no padrão
                         recording.fileName = file.getFileName().toString();
                         if (recording.name == null || recording.name.isBlank()) {
                             recording.name = recording.fileName.replace(".json", "");

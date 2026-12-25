@@ -1,6 +1,10 @@
 package com.github.dumann089.theatricalextralights.client.broadcast;
 
 import com.github.dumann089.theatricalextralights.client.ModKeybinds;
+import com.github.dumann089.theatricalextralights.client.camera.DepthOfField;
+import com.github.dumann089.theatricalextralights.config.TheatricalExtraLightsConfig;
+import com.github.dumann089.theatricalextralights.entities.BroadcastCameraEntity;
+import com.github.dumann089.theatricalextralights.entities.CameraFocus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -59,6 +63,26 @@ public final class BroadcastCameraHud {
         if (session.isQuickZoomMode()) {
             Component quick = Component.translatable("hud.theatricalextralights.broadcast_camera.quick");
             g.drawString(font, quick, w - margin - font.width(quick), margin + 11, 0xFFFFD84A, true);
+        }
+
+        CameraFocus focus = session.focus();
+        String mode = focus.entityId() >= 0 || focus.point() != null ? "target"
+                : focus.distance() > 0f ? "manual" : "auto";
+        BroadcastCameraEntity camera = session.camera();
+        float focusDistance = camera == null ? 0f : DepthOfField.currentDistance(camera.getUUID());
+        Component focusLine = Component.translatable("hud.theatricalextralights.focus." + mode,
+                String.format(Locale.ROOT, "%.1f", focusDistance),
+                String.format(Locale.ROOT, "%.1f", focus.aperture()));
+        if (TheatricalExtraLightsConfig.isCameraDofEnabled()) {
+            g.drawString(font, focusLine, w - margin - font.width(focusLine), margin + 22, WHITE, true);
+            Component focusHint = Component.translatable("hud.theatricalextralights.focus.hint",
+                    ModKeybinds.BROADCAST_FOCUS_LOCK.getTranslatedKeyMessage(),
+                    ModKeybinds.BROADCAST_FOCUS_AUTO.getTranslatedKeyMessage(),
+                    ModKeybinds.BROADCAST_FOCUS_NEAR.getTranslatedKeyMessage(),
+                    ModKeybinds.BROADCAST_FOCUS_FAR.getTranslatedKeyMessage(),
+                    ModKeybinds.BROADCAST_APERTURE_OPEN.getTranslatedKeyMessage(),
+                    ModKeybinds.BROADCAST_APERTURE_CLOSE.getTranslatedKeyMessage());
+            g.drawString(font, focusHint, w - margin - font.width(focusHint), h - margin - 43, SOFT, true);
         }
 
         Component aim = Component.translatable("hud.theatricalextralights.broadcast_camera.aim",

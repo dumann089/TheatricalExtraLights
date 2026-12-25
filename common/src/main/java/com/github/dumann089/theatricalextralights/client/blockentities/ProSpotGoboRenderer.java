@@ -52,7 +52,6 @@ public class ProSpotGoboRenderer extends ExtraLightsFixtureRenderer<ProSpotGoboB
         long lastUpdateTime = -1;
     }
 
-    private final java.util.Map<ProSpotGoboBlockEntity, GoboWheelAnimator> goboAnimators = new java.util.WeakHashMap<>();
 
     private final Map<ProSpotGoboBlockEntity, ProSpotGoboRenderer.SmoothingState> smoothingStates = new WeakHashMap<>();
     private static final float SMOOTH_SPEED = 10f;
@@ -185,7 +184,7 @@ public class ProSpotGoboRenderer extends ExtraLightsFixtureRenderer<ProSpotGoboB
         if (blockEntity.getDisplayIntensity(partialTicks) <= 0) return;
 
         if (blockEntity.getGobo() >= 0) {
-            GoboWheelAnimator animator = goboAnimators.computeIfAbsent(blockEntity, k -> new GoboWheelAnimator());
+            GoboWheelAnimator animator = blockEntity.getGoboAnimator();
 
             Vec3 localLensOffset = new Vec3(0.5f, 0.640f, 0.163f);
             float[] panPivot = blockEntity.getFixture().getPanRotationPosition();

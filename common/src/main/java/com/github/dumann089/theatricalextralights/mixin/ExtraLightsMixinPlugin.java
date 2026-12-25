@@ -22,7 +22,9 @@ public final class ExtraLightsMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.contains("ReloadShaderManagerMixin")) {
             return isClassPresent("com.lowdragmc.shimmer.client.shader.ReloadShaderManager");
         }
-
+        if (mixinClassName.contains("PostProcessingBloomMixin")) {
+            return isClassPresent("com.lowdragmc.shimmer.client.postprocessing.PostProcessing");
+        }
         if (mixinClassName.contains("BlockEntityTheatricalDmxExtendedMixin")) {
             return isClassPresent("dev.imabad.theatrical.api.dmx.DmxFrameExtendedFixture");
         }

@@ -17,6 +17,7 @@
     "client.broadcast.PlayerRendererMixin",
     "client.broadcast.PostChainAccessor",
     "client.broadcast.ViewAreaMixin",
+    "client.shimmer.PostProcessingBloomMixin",
     "client.shimmer.ReloadShaderManagerMixin",
     "client.sfx.SoundBufferAccessor",
     "client.sfx.SoundBufferLibraryMixin",

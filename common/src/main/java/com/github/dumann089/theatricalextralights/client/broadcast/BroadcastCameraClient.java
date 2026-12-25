@@ -8,7 +8,8 @@ import dev.architectury.event.events.client.ClientRawInputEvent;
 import dev.architectury.event.events.client.ClientTickEvent;
 import com.github.dumann089.theatricalextralights.blockentities.VideoSwitcherBlockEntity;
 import com.github.dumann089.theatricalextralights.blocks.VideoSwitcherBlock;
-import com.github.dumann089.theatricalextralights.items.AnimationSynchronizerItem;
+import com.github.dumann089.theatricalextralights.items.ShowMasterItem;
+import com.github.dumann089.theatricalextralights.net.ShowStatusPacket;
 import com.github.dumann089.theatricalextralights.net.SyncCameraListPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -24,7 +25,8 @@ public final class BroadcastCameraClient {
         BroadcastCameraEntity.clientControlHook = BroadcastCameraSession::controlVelocity;
         BroadcastCameraEntity.clientSettingsHook =
                 camera -> Minecraft.getInstance().setScreen(new BroadcastCameraSettingsScreen(camera));
-        AnimationSynchronizerItem.clientOpenHook = () -> Minecraft.getInstance().setScreen(new AnimationSyncScreen());
+        ShowMasterItem.clientOpenHook = () -> Minecraft.getInstance().setScreen(new AnimationSyncScreen());
+        ShowStatusPacket.clientHook = AnimationSyncScreen::onShowStatus;
         SyncCameraListPacket.clientHook = list -> {
             AnimationSyncScreen.onCameraList(list);
             VideoSwitcherScreen.onCameraList(list);
@@ -124,6 +126,26 @@ public final class BroadcastCameraClient {
             }
             default -> {
             }
+        }
+        // Foco (teclas configuráveis). Distância e abertura aceitam segurar a tecla.
+        boolean held = action != GLFW.GLFW_RELEASE;
+        if (ModKeybinds.BROADCAST_FOCUS_LOCK.matches(keyCode, scanCode)) {
+            if (pressed) session.lockFocus();
+            return EventResult.interruptFalse();
+        }
+        if (ModKeybinds.BROADCAST_FOCUS_AUTO.matches(keyCode, scanCode)) {
+            if (pressed) session.autoFocus();
+            return EventResult.interruptFalse();
+        }
+        if (ModKeybinds.BROADCAST_FOCUS_NEAR.matches(keyCode, scanCode)
+                || ModKeybinds.BROADCAST_FOCUS_FAR.matches(keyCode, scanCode)) {
+            if (held) session.nudgeFocus(ModKeybinds.BROADCAST_FOCUS_FAR.matches(keyCode, scanCode) ? 1 : -1);
+            return EventResult.interruptFalse();
+        }
+        if (ModKeybinds.BROADCAST_APERTURE_OPEN.matches(keyCode, scanCode)
+                || ModKeybinds.BROADCAST_APERTURE_CLOSE.matches(keyCode, scanCode)) {
+            if (pressed) session.stepAperture(ModKeybinds.BROADCAST_APERTURE_OPEN.matches(keyCode, scanCode) ? -1 : 1);
+            return EventResult.interruptFalse();
         }
         // Teclas de zoom (configuráveis): não deixam outra ação ligada à mesma tecla acontecer.
         if (ModKeybinds.BROADCAST_ZOOM_IN.matches(keyCode, scanCode)

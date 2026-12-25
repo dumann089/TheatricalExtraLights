@@ -69,7 +69,16 @@ public class TheatricalExtraLightsClientFabric implements ClientModInitializer {
             buffers.endBatch(LensRenderTypes.LENS);
         });
 
+        // O público é opaco: entra na cena antes de beams, lasers e lens flares.
+        WorldRenderEvents.AFTER_ENTITIES.register(context ->
+                com.github.dumann089.theatricalextralights.client.crowd.gpu.CrowdGpu.render(
+                        context.matrixStack(), context.projectionMatrix(), context.camera()));
+
         WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, hitResult) -> {
+            // antes da cópia de profundidade, para o raymarch parar no público
+            com.github.dumann089.theatricalextralights.client.crowd.CrowdBatch.flush(
+                    Minecraft.getInstance().renderBuffers().bufferSource());
+
             boolean raymarch = com.github.dumann089.theatricalextralights.config.TheatricalExtraLightsConfig.isRaymarchEngine()
                     && ModShaders.canUseRaymarch();
             boolean laser = com.github.dumann089.theatricalextralights.client.render.laser.LaserRaymarchRenderer.isAvailable();

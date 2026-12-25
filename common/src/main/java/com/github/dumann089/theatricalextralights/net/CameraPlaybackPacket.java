@@ -1,7 +1,7 @@
 package com.github.dumann089.theatricalextralights.net;
 
 import com.github.dumann089.theatricalextralights.entities.BroadcastCameraEntity;
-import com.github.dumann089.theatricalextralights.items.AnimationSynchronizerItem;
+import com.github.dumann089.theatricalextralights.items.ShowMasterItem;
 import dev.architectury.networking.NetworkManager;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,7 +18,8 @@ import java.util.function.Supplier;
 public class CameraPlaybackPacket {
 
     /** Quadros por pedaço: 700 × 9 floats ≈ 25 KB, abaixo do limite de 32 KB do pacote. */
-    public static final int CHUNK_FRAMES = 700;
+    /** Cada quadro tem {@code PLAYBACK_COLUMNS} floats: 450 quadros ficam abaixo do limite de 32 KB do pacote. */
+    public static final int CHUNK_FRAMES = 450;
 
     private static final double MAX_DISTANCE_SQR = 16.0 * 16.0;
 
@@ -126,7 +127,7 @@ public class CameraPlaybackPacket {
             if (!(entity instanceof BroadcastCameraEntity camera) || camera.isVehicle()) {
                 return; // sem ninguém operando (quem acabou de sair já não está montado)
             }
-            boolean holding = AnimationSynchronizerItem.isHolding(player);
+            boolean holding = ShowMasterItem.isHolding(player);
             // Quem saiu da câmera: perto dela. O sincronizador, na mão, alcança qualquer câmera carregada.
             boolean fromOperator = !armOnly && player.distanceToSqr(camera) <= MAX_DISTANCE_SQR;
             if (fromOperator || holding) {

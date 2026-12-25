@@ -1,4 +1,3 @@
-
 plugins {
     id "com.github.johnrengelman.shadow" version "7.1.2"
 }
@@ -14,32 +13,30 @@ loom {
 
 configurations {
     common
-    shadowCommon // Don't use shadow from the shadow plugin because we don't want IDEA to index this.
+    shadowCommon
     compileClasspath.extendsFrom common
     runtimeClasspath.extendsFrom common
     developmentFabric.extendsFrom common
 }
 
-
 dependencies {
     modImplementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
     modApi "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
-    // Remove the next line if you don't want to depend on the API
     modApi "dev.architectury:architectury-fabric:${rootProject.architectury_version}"
 
-    common(project(path: ":common", configuration: "namedElements")) { transitive false }
-    shadowCommon(project(path: ":common", configuration: "transformProductionFabric")) { transitive false }
+    common(project(path: ":common", configuration: "namedElements")) {
+        transitive false
+    }
 
-    // Theatrical
+    shadowCommon(project(path: ":common", configuration: "transformProductionFabric")) {
+        transitive false
+    }
+
     modImplementation "dev.imabad:Theatrical-fabric:${theatrical_version}"
 
-    // ModMenu : dependance de compilation seulement. Fabric ne charge le point d'entree
-    // "modmenu" que si ModMenu est present a l'execution, donc son absence est sans
-    // consequence et la commande /tel config reste le chemin de secours.
     modCompileOnly "com.terraformersmc:modmenu:${rootProject.modmenu_version}"
 
-    if(include_shimmer == "true") {
-        //Shimmer
+    if (include_shimmer == "true") {
         modImplementation("com.lowdragmc.shimmer:Shimmer-fabric:${shimmer_version}") {
             exclude group: "maven.modrinth"
             exclude group: "com.jozufozu.flywheel"
@@ -47,6 +44,12 @@ dependencies {
             exclude group: "dev.engine-room"
             exclude group: "org.embeddedt"
         }
+    }
+}
+
+configurations.all {
+    resolutionStrategy {
+        force("net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}")
     }
 }
 
@@ -60,7 +63,6 @@ processResources {
 
 shadowJar {
     exclude "architectury.common.json"
-
     configurations = [project.configurations.shadowCommon]
     archiveClassifier = "dev-shadow"
 }
@@ -97,9 +99,6 @@ publishing {
         }
     }
 
-    // See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
     repositories {
-        // Add repositories to publish to here.
     }
 }
-

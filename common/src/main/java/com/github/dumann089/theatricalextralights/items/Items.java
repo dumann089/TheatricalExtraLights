@@ -888,7 +888,12 @@ public class Items {
     );
     public static final RegistrySupplier<Item> ANIMATION_SYNCHRONIZER = ITEMS.register(
             "animation_synchronizer",
-            () -> new AnimationSynchronizerItem(new Item.Properties().stacksTo(1).arch$tab(TheatricalExtraLights.MISC_TAB))
+            // Id legado: é o mesmo Show Master, só não aparece mais na aba (para não ter duas ferramentas iguais).
+            () -> new AnimationSynchronizerItem(new Item.Properties().stacksTo(1))
+    );
+    public static final RegistrySupplier<Item> SHOW_MASTER = ITEMS.register(
+            "show_master",
+            () -> new ShowMasterItem(new Item.Properties().stacksTo(1).arch$tab(TheatricalExtraLights.MISC_TAB))
     );
     public static final RegistrySupplier<Item> VIDEO_SWITCHER = ITEMS.register(
             "video_switcher",
@@ -898,6 +903,11 @@ public class Items {
     public static final RegistrySupplier<Item> JUMBOTRON = ITEMS.register(
             "jumbotron",
             () -> new BlockItem(Blocks.JUMBOTRON_BLOCK.get(), new Item.Properties().arch$tab(TheatricalExtraLights.MISC_TAB))
+    );
+
+    public static final RegistrySupplier<Item> CROWD = ITEMS.register(
+            "crowd",
+            () -> new BlockItem(Blocks.CROWD.get(), new Item.Properties().arch$tab(TheatricalExtraLights.MISC_TAB))
     );
 
     public static void init(){

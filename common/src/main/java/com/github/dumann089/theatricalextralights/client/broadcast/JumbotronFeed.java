@@ -52,8 +52,10 @@ public final class JumbotronFeed {
         final int slot;
         final SwitcherView.Feed feed = new SwitcherView.Feed();
         TextureTarget target;
+        /** Resolução atual (cai com a distância). */
         int quality;
-        float minDistSq = Float.MAX_VALUE;
+        /** Qualidade pedida pela tela: define a taxa de quadros, que não depende da distância. */
+        int fpsQuality;
         boolean hasFrame;
         float exposureScale = 1f;
         long nextDueNanos;
@@ -152,15 +154,15 @@ public final class JumbotronFeed {
         }
         if (channel.demandFrame != frameCounter) { // primeiro pedido deste quadro: zera os mínimos/máximos
             channel.demandFrame = frameCounter;
-            channel.minDistSq = Float.MAX_VALUE;
             channel.quality = 0;
+            channel.fpsQuality = 0;
         }
         channel.demandTick = tickCounter;
         if (visible) {
             channel.visibleTick = tickCounter;
         }
         lastAnyDemandTick = tickCounter;
-        // Qualidade cai com a distância: -1 depois de 24 blocos, -2 depois de 40.
+        // A resolução cai com a distância (a taxa de quadros não): -1 depois de 24 blocos, -2 depois de 40.
         int effective = quality;
         if (distanceSq > 40.0 * 40.0) {
             effective -= 2;
@@ -168,7 +170,7 @@ public final class JumbotronFeed {
             effective -= 1;
         }
         channel.quality = Math.max(channel.quality, Mth.clamp(effective, 0, QUALITY_WIDTH.length - 1));
-        channel.minDistSq = Math.min(channel.minDistSq, (float) distanceSq);
+        channel.fpsQuality = Math.max(channel.fpsQuality, Mth.clamp(quality, 0, QUALITY_FPS.length - 1));
         return channel;
     }
 
@@ -378,7 +380,7 @@ public final class JumbotronFeed {
             glDrain("criar-imagem");
             if (SwitcherView.renderFeedPass(renderer, partialTick, nanoTime, pick.feed)) {
                 glDrain("desenhar-mundo-da-camera");
-                copyToChannel(screen, pick);
+                copyToChannel(screen, pick, true);
                 pick.hasFrame = true;
                 pick.exposureScale = Math.min(4f, (float) Math.pow(2.0, pick.feed.exposure));
             }
@@ -398,14 +400,9 @@ public final class JumbotronFeed {
         passMsEma += (passMs - passMsEma) * 0.2;
 
         // Próximo passe deste canal: a taxa da qualidade (limitada pela config), com 3 freios:
-        double fps = Math.min(QUALITY_FPS[pick.quality], TheatricalExtraLightsConfig.getJumbotronMaxFps());
+        double fps = targetFps(pick);
         if (tickCounter - pick.visibleTick > 2) {
             fps = Math.min(fps, BACKGROUND_FPS); // ninguém olhando agora: só mantém a imagem fresca
-        }
-        if (pick.minDistSq > 40.0 * 40.0) {
-            fps *= 0.5;
-        } else if (pick.minDistSq > 24.0 * 24.0) {
-            fps *= 0.75;
         }
         double intervalMs = 1000.0 / Math.max(1.0, fps);
         intervalMs = Math.max(intervalMs, passMsEma * 2.0);      // nunca mais que ~50% do tempo
@@ -415,6 +412,39 @@ public final class JumbotronFeed {
             intervalMs *= 2.0;
         }
         pick.nextDueNanos = now + (long) (intervalMs * 1.0e6);
+    }
+
+    private static double targetFps(Channel channel) {
+        return Math.min(QUALITY_FPS[channel.fpsQuality], TheatricalExtraLightsConfig.getJumbotronMaxFps());
+    }
+
+    /**
+     * Quem opera uma câmera já está desenhando a imagem dela na tela principal: copia essa imagem para o canal,
+     * sem passe extra de mundo. Chamado no fim do {@code renderLevel} do operador, antes do HUD.
+     */
+    public static void captureOperator(UUID camera, float exposureEv) {
+        Channel channel = CHANNELS.get(camera);
+        long now = System.nanoTime();
+        if (failed || channel == null || !TheatricalExtraLightsConfig.isJumbotronEnabled()
+                || tickCounter - channel.demandTick > 2 || now < channel.nextDueNanos) {
+            return;
+        }
+        RenderTarget screen = Minecraft.getInstance().getMainRenderTarget();
+        glDrain("antes-da-captura");
+        try {
+            ensureTarget(channel);
+            screen.bindWrite(true);
+            copyToChannel(screen, channel, false);
+            channel.hasFrame = true;
+            channel.exposureScale = Math.min(4f, (float) Math.pow(2.0, exposureEv));
+        } catch (RuntimeException | Error failure) {
+            JumbotronDebug.log("captura-falhou", "desligando a imagem da jumbotron: " + failure);
+            failed = true;
+        } finally {
+            screen.bindWrite(true);
+            GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
+        }
+        channel.nextDueNanos = now + (long) (1.0e9 / Math.max(1.0, targetFps(channel)));
     }
 
     private static void ensureTarget(Channel channel) {
@@ -433,7 +463,16 @@ public final class JumbotronFeed {
     }
 
     /** Copia o centro da tela principal (cortado para 16:9) para a imagem pequena do canal. */
-    private static void copyToChannel(RenderTarget screen, Channel channel) {
+    /** Proporção da imagem do jumbotron (todos os canais são 16:9). */
+    public static final float CHANNEL_ASPECT = 16f / 9f;
+
+    /**
+     * @param fullFrame verdadeiro no passe próprio do jumbotron: o mundo foi renderizado com a projeção já em 16:9
+     *                  (ver {@code GameRendererFovMixin}), então a tela inteira vai para o canal, sem recorte. Assim a
+     *                  imagem não muda com o tamanho da janela. Falso ao copiar a tela de quem opera a câmera: ali o
+     *                  recorte central 16:9 é o que o operador está vendo.
+     */
+    private static void copyToChannel(RenderTarget screen, Channel channel, boolean fullFrame) {
         int mw = screen.width;
         int mh = screen.height;
         int tw = channel.target.width;
@@ -441,10 +480,12 @@ public final class JumbotronFeed {
         float targetAspect = (float) tw / th;
         int sw = mw;
         int sh = mh;
-        if ((float) mw / mh > targetAspect) {
-            sw = Math.round(mh * targetAspect);
-        } else {
-            sh = Math.round(mw / targetAspect);
+        if (!fullFrame) {
+            if ((float) mw / mh > targetAspect) {
+                sw = Math.round(mh * targetAspect);
+            } else {
+                sh = Math.round(mw / targetAspect);
+            }
         }
         int sx = (mw - sw) / 2;
         int sy = (mh - sh) / 2;

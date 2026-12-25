@@ -17,6 +17,15 @@ public final class ShowPlaybackSender {
     }
 
     public static void play(ShowRecording recording, boolean loop) {
+        send(recording, loop, ShowPlaybackPacket.Action.BEGIN);
+    }
+
+    /** Carrega o show no servidor sem tocar (Show Master). */
+    public static void arm(ShowRecording recording, boolean loop) {
+        send(recording, loop, ShowPlaybackPacket.Action.BEGIN_ARMED);
+    }
+
+    private static void send(ShowRecording recording, boolean loop, ShowPlaybackPacket.Action begin) {
         Minecraft minecraft = Minecraft.getInstance();
 
         if (minecraft.player == null || minecraft.getConnection() == null) {
@@ -41,7 +50,7 @@ public final class ShowPlaybackSender {
 
             ModNetworkHandler.CHANNEL.sendToServer(
                     new ShowPlaybackPacket(
-                            ShowPlaybackPacket.Action.BEGIN,
+                            begin,
                             bytes.length,
                             totalChunks,
                             0,

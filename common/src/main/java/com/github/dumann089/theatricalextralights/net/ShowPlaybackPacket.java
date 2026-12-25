@@ -14,7 +14,9 @@ public final class ShowPlaybackPacket {
     public enum Action {
         BEGIN,
         CHUNK,
-        STOP
+        STOP,
+        /** Igual a BEGIN, mas o show só é carregado; quem dispara é o Show Master. */
+        BEGIN_ARMED
     }
 
     private final Action action;
@@ -86,7 +88,16 @@ public final class ShowPlaybackPacket {
                         player,
                         totalSize,
                         totalChunks,
-                        loop
+                        loop,
+                        false
+                );
+
+                case BEGIN_ARMED -> ShowPlaybackManager.beginUpload(
+                        player,
+                        totalSize,
+                        totalChunks,
+                        loop,
+                        true
                 );
 
                 case CHUNK -> ShowPlaybackManager.acceptChunk(

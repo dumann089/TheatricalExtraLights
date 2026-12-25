@@ -106,9 +106,20 @@ public final class TheatricalExtraLightsForgeClient {
      */
     private static void onRenderLevelStage(final RenderLevelStageEvent event) {
 
+        // O público é opaco: entra na cena junto das entidades, ANTES de beams, lasers e lens flares.
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+            com.github.dumann089.theatricalextralights.client.crowd.gpu.CrowdGpu.render(
+                    event.getPoseStack(), event.getProjectionMatrix(), event.getCamera());
+            return;
+        }
+
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             return;
         }
+
+        // antes da cópia de profundidade, para o raymarch parar no público
+        com.github.dumann089.theatricalextralights.client.crowd.CrowdBatch.flush(
+                Minecraft.getInstance().renderBuffers().bufferSource());
 
         boolean raymarch = TheatricalExtraLightsConfig.isRaymarchEngine()
                 && ModShaders.canUseRaymarch();

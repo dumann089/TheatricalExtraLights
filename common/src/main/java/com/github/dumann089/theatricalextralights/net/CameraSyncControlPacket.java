@@ -1,7 +1,7 @@
 package com.github.dumann089.theatricalextralights.net;
 
 import com.github.dumann089.theatricalextralights.entities.BroadcastCameraEntity;
-import com.github.dumann089.theatricalextralights.items.AnimationSynchronizerItem;
+import com.github.dumann089.theatricalextralights.items.ShowMasterItem;
 import dev.architectury.networking.NetworkManager;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -53,7 +53,7 @@ public class CameraSyncControlPacket {
     public void handle(Supplier<NetworkManager.PacketContext> contextSupplier) {
         contextSupplier.get().queue(() -> {
             if (!(contextSupplier.get().getPlayer() instanceof ServerPlayer player)
-                    || !AnimationSynchronizerItem.isHolding(player)) {
+                    || !ShowMasterItem.isHolding(player)) {
                 return;
             }
             // Tudo no mesmo tick do servidor: as câmeras começam juntas.

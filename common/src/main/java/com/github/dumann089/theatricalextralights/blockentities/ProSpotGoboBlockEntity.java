@@ -41,6 +41,8 @@ public class ProSpotGoboBlockEntity extends ExtraLightsLightBlockEntity
     private static final Map<Integer, Integer> GOBO_INDEX_CACHE = new HashMap<>();
 
     private int gobo = 0;
+    /** Valor DMX bruto (0..255) do canal do gobo; -1 até chegar o primeiro valor. */
+    private int goboRaw = -1;
     private int prevGobo = 0;
     private int zoom = 0;
     private int prevZoom = 0;
@@ -81,11 +83,17 @@ public class ProSpotGoboBlockEntity extends ExtraLightsLightBlockEntity
 
     @Override
     public GoboWheelAnimator getGoboAnimator() {
+        this.goboAnimator.setContinuousPosition(getGoboPos());
         return goboAnimator;
     }
 
     public int getGobo() {
         return gobo;
+    }
+
+    @Override
+    public float getGoboPos() {
+        return GoboWheelAnimator.positionFromDmx(goboRaw, gobo, getGoboLibrary().getSlotCount());
     }
 
     public int getPrevGobo() {
@@ -245,6 +253,13 @@ public class ProSpotGoboBlockEntity extends ExtraLightsLightBlockEntity
                 additionalChanged = true;
             }
 
+            // O gobo é o canal 7 deste modo; a roda também segue o valor DMX bruto.
+            int newGoboRaw = convertByteToInt(ourValues[6]);
+            if (newGoboRaw != goboRaw) {
+                goboRaw = newGoboRaw;
+                additionalChanged = true;
+            }
+
             consumeColorWheel9Channel(
                     ourValues,
                     getGoboLibrary().getSlotCount(),
@@ -302,12 +317,14 @@ public class ProSpotGoboBlockEntity extends ExtraLightsLightBlockEntity
         int newZoom = convertByteToInt(ourValues[8]);
         int newGoboSpin = convertByteToInt(ourValues[9]);
 
-        boolean customChanged = newGobo != gobo
+        boolean customChanged = dmxGobo != goboRaw
+                || newGobo != gobo
                 || newZoom != zoom
                 || newGoboSpin != goboSpin;
 
         if (customChanged) {
             gobo = newGobo;
+            goboRaw = dmxGobo;
             zoom = newZoom;
             goboSpin = newGoboSpin;
         }
@@ -339,11 +356,13 @@ public class ProSpotGoboBlockEntity extends ExtraLightsLightBlockEntity
                 )
         );
 
+        int newGoboRaw = profile.getGoboRaw(ourValues);
         int newZoom = profile.getZoomRaw(ourValues);
         int newSpin = profile.getGoboSpinRaw(ourValues);
 
-        if (newGobo != gobo || newZoom != zoom || newSpin != goboSpin) {
+        if (newGoboRaw != goboRaw || newGobo != gobo || newZoom != zoom || newSpin != goboSpin) {
             gobo = newGobo;
+            goboRaw = newGoboRaw;
             zoom = newZoom;
             goboSpin = newSpin;
             changed = true;
@@ -374,6 +393,7 @@ public class ProSpotGoboBlockEntity extends ExtraLightsLightBlockEntity
         super.write(compoundTag);
 
         compoundTag.putInt("gobo", gobo);
+        compoundTag.putInt("goboRaw", goboRaw);
         compoundTag.putInt("zoom", zoom);
         compoundTag.putInt("goboSpin", goboSpin);
         compoundTag.putInt("strobe", strobe);
@@ -389,6 +409,7 @@ public class ProSpotGoboBlockEntity extends ExtraLightsLightBlockEntity
         super.read(compoundTag);
 
         gobo = compoundTag.getInt("gobo");
+        goboRaw = compoundTag.contains("goboRaw") ? compoundTag.getInt("goboRaw") : -1;
         zoom = compoundTag.getInt("zoom");
         goboSpin = compoundTag.getInt("goboSpin");
 

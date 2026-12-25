@@ -1,7 +1,9 @@
 package com.github.dumann089.theatricalextralights.client.blockentities;
 
 import com.github.dumann089.theatricalextralights.blockentities.bigscrollerBlockEntity;
+import com.github.dumann089.theatricalextralights.client.ScrollerSmoothing;
 import com.github.dumann089.theatricalextralights.client.LensBloomCompat;
+import com.github.dumann089.theatricalextralights.client.LensFlareCompat;
 import com.github.dumann089.theatricalextralights.util.FixtureMountTransform;
 import com.github.dumann089.theatricalextralights.util.FixtureResizerController;
 import com.lowdragmc.shimmer.client.light.ColorPointLight;
@@ -295,20 +297,10 @@ public class bigscrollerRenderer extends ExtraLightsRenderer<bigscrollerBlockEnt
         int firstRowIndex = section * 2;
         int secondRowIndex = firstRowIndex + 1;
 
-        int firstGelIndex = getGelIndexAtY(
-                BEAM_POSITIONS[firstRowIndex][1],
-                tapeOffset,
-                gelHeight
-        );
-
-        int secondGelIndex = getGelIndexAtY(
-                BEAM_POSITIONS[secondRowIndex][1],
-                tapeOffset,
-                gelHeight
-        );
-
-        int[] first = getGelColor(blockEntity, firstGelIndex);
-        int[] second = getGelColor(blockEntity, secondGelIndex);
+        int[] first = getGelColor(blockEntity, getGelIndexAtY(
+                BEAM_POSITIONS[firstRowIndex][1], tapeOffset, gelHeight));
+        int[] second = getGelColor(blockEntity, getGelIndexAtY(
+                BEAM_POSITIONS[secondRowIndex][1], tapeOffset, gelHeight));
 
         return new int[] {
                 (first[0] + second[0]) / 2,
@@ -481,6 +473,20 @@ public class bigscrollerRenderer extends ExtraLightsRenderer<bigscrollerBlockEnt
                 int rgbG = (rgbColor >> 8) & 255;
                 int rgbB = rgbColor & 255;
 
+                // Gel e intensidade por lente, com transição suave (como nas outras fixtures).
+                float[] lensTarget = new float[BEAM_POSITIONS.length * 4];
+                if (scrollerMode) {
+                    for (int i = 0; i < BEAM_POSITIONS.length; i++) {
+                        int[] gel = getGelColor(blockEntity, getGelIndexAtY(
+                                BEAM_POSITIONS[i][1], tapeOffset, blockEntity.getGelHeight()));
+                        lensTarget[i * 4] = gel[0];
+                        lensTarget[i * 4 + 1] = gel[1];
+                        lensTarget[i * 4 + 2] = gel[2];
+                        lensTarget[i * 4 + 3] = blockEntity.getSectionIntensity((i % 6) / 2);
+                    }
+                    ScrollerSmoothing.smooth(blockEntity, ScrollerSmoothing.CHANNEL_LENSES, lensTarget);
+                }
+
                 for (int i = 0; i < BEAM_POSITIONS.length; i++) {
                     float[] pos = BEAM_POSITIONS[i];
                     int section = (i % 6) / 2;
@@ -491,14 +497,10 @@ public class bigscrollerRenderer extends ExtraLightsRenderer<bigscrollerBlockEnt
                     int alpha;
 
                     if (scrollerMode) {
-                        int gelIndex = getGelIndexAtY(
-                                pos[1], tapeOffset, blockEntity.getGelHeight());
-
-                        int[] gel = getGelColor(blockEntity, gelIndex);
-                        r = gel[0];
-                        g = gel[1];
-                        b = gel[2];
-                        alpha = blockEntity.getSectionIntensity(section);
+                        r = Math.round(lensTarget[i * 4]);
+                        g = Math.round(lensTarget[i * 4 + 1]);
+                        b = Math.round(lensTarget[i * 4 + 2]);
+                        alpha = Math.round(lensTarget[i * 4 + 3]);
                     } else {
                         r = rgbR;
                         g = rgbG;
@@ -528,17 +530,9 @@ public class bigscrollerRenderer extends ExtraLightsRenderer<bigscrollerBlockEnt
 
                     renderStack.translate(pos[0], pos[1], pos[2]);
 
-                    Matrix4f matrix = renderStack.last().pose();
-                    Matrix3f normal = renderStack.last().normal();
-
-                    addVertex(beamConsumer, matrix, normal,
-                            wr, wg, wb, alpha, -0.1333F, 0.1333F, 0F);
-                    addVertex(beamConsumer, matrix, normal,
-                            wr, wg, wb, alpha, 0.1333F, 0.1333F, 0F);
-                    addVertex(beamConsumer, matrix, normal,
-                            wr, wg, wb, alpha, 0.1333F, -0.1333F, 0F);
-                    addVertex(beamConsumer, matrix, normal,
-                            wr, wg, wb, alpha, -0.1333F, -0.1333F, 0F);
+                    // Miolo claro da lente (mesma cor, mais clara, sem bloom): vai para a fila e é desenhado no fim do frame,
+                    // porque no buffer do beam o raymarch o cobria e, nos slices, ele variava com a posição do jogador.
+                    LensBloomCompat.queueLensCore(renderStack, wr, wg, wb, alpha, 0.1333F);
 
                     renderStack.popPose();
                 }
@@ -571,6 +565,23 @@ public class bigscrollerRenderer extends ExtraLightsRenderer<bigscrollerBlockEnt
                         bloomStack.popPose();
                     }
                 });
+
+                // Um flare em cada lente (quad), na cor do gel que está na frente dela.
+                for (int i = 0; i < BEAM_POSITIONS.length; i++) {
+                    if (beamAlpha[i] <= 0) {
+                        continue;
+                    }
+                    float[] pos = BEAM_POSITIONS[i];
+                    renderStack.pushPose();
+                    renderStack.translate(offset.x, offset.y, offset.z);
+                    preparePoseStack(
+                            blockEntity, renderStack, facing, partialTick,
+                            isFlipped, blockstate, isHanging);
+                    renderStack.translate(pos[0], pos[1], pos[2]); // lentes voltadas para -Z local
+                    int color = (beamColors[i][0] << 16) | (beamColors[i][1] << 8) | beamColors[i][2];
+                    LensFlareCompat.submit(renderStack, color, 0.1333F, beamAlpha[i]);
+                    renderStack.popPose();
+                }
             }
 
             @Override
@@ -708,8 +719,18 @@ public class bigscrollerRenderer extends ExtraLightsRenderer<bigscrollerBlockEnt
 
         float radius = (float) blockEntity.getFixture().getLightRadius();
 
+        float[] sectionTarget = new float[3 * 4];
         for (int section = 0; section < 3; section++) {
-            int intensity = blockEntity.getSectionIntensity(section);
+            int[] gel = getSectionGelColor(blockEntity, section, tapeOffset);
+            sectionTarget[section * 4] = gel[0];
+            sectionTarget[section * 4 + 1] = gel[1];
+            sectionTarget[section * 4 + 2] = gel[2];
+            sectionTarget[section * 4 + 3] = blockEntity.getSectionIntensity(section);
+        }
+        ScrollerSmoothing.smooth(blockEntity, ScrollerSmoothing.CHANNEL_LIGHTS, sectionTarget);
+
+        for (int section = 0; section < 3; section++) {
+            int intensity = Math.round(sectionTarget[section * 4 + 3]);
             ColorPointLight light = set.lights[section];
 
             if (intensity <= 0) {
@@ -765,11 +786,11 @@ public class bigscrollerRenderer extends ExtraLightsRenderer<bigscrollerBlockEnt
              * Cada luz utiliza exclusivamente el gel que corresponde
              * al centro de su propia zona.
              */
-            int[] sectionGel = getSectionGelColor(
-                    blockEntity,
-                    section,
-                    tapeOffset
-            );
+            int[] sectionGel = {
+                    Math.round(sectionTarget[section * 4]),
+                    Math.round(sectionTarget[section * 4 + 1]),
+                    Math.round(sectionTarget[section * 4 + 2])
+            };
 
             int color = makeLightColor(sectionGel, intensity);
 

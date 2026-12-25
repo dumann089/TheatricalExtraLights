@@ -2,6 +2,7 @@ package com.github.dumann089.theatricalextralights.blockentities;
 
 import com.github.dumann089.theatricalextralights.blocks.ParScrollerBlock;
 import com.github.dumann089.theatricalextralights.client.gobo.GoboLibrary;
+import com.github.dumann089.theatricalextralights.client.gobo.GoboWheelAnimator;
 import com.github.dumann089.theatricalextralights.fixtures.Fixtures;
 import dev.imabad.theatrical.api.Fixture;
 import net.minecraft.core.BlockPos;
@@ -53,6 +54,19 @@ public class ParScrollerBlockEntity extends ManualParGoboBlockEntity {
                 0,
                 slotCount - 1
         );
+    }
+
+    /** Roda linear: a posição segue o DMX do canal 2, então as cores se misturam entre dois géis vizinhos. */
+    @Override
+    public float getGoboPos() {
+        return GoboWheelAnimator.positionFromDmx(colorWheelPosition, 0, getGoboLibrary().getSlotCount());
+    }
+
+    @Override
+    public GoboWheelAnimator getGoboAnimator() {
+        GoboWheelAnimator animator = super.getGoboAnimator();
+        animator.setContinuousPosition(getGoboPos());
+        return animator;
     }
 
     @Override

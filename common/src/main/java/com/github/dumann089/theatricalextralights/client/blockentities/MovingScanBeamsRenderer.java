@@ -52,7 +52,6 @@ public class MovingScanBeamsRenderer extends ExtraLightsFixtureRenderer<MovingSc
         long lastUpdateTime = -1;
     }
 
-    private final java.util.Map<MovingScanBeamsBlockEntity, GoboWheelAnimator> goboAnimators = new java.util.WeakHashMap<>();
 
     private final Map<MovingScanBeamsBlockEntity, MovingScanBeamsRenderer.SmoothingState> smoothingStates = new WeakHashMap<>();
     private static final float SMOOTH_SPEED = 25f;
@@ -193,7 +192,7 @@ public class MovingScanBeamsRenderer extends ExtraLightsFixtureRenderer<MovingSc
         if (blockEntity.getDisplayIntensity(partialTicks) <= 0) return;
 
         if (blockEntity.getGobo() >= 0) {
-            GoboWheelAnimator animator = goboAnimators.computeIfAbsent(blockEntity, k -> new GoboWheelAnimator());
+            GoboWheelAnimator animator = blockEntity.getGoboAnimator();
             Vec3 localLensOffset = new Vec3(0.5f, 1.25f, 0.418f);
             float[] panPivot = blockEntity.getFixture().getPanRotationPosition();
             float[] tiltPivot = blockEntity.getFixture().getTiltRotationPosition();

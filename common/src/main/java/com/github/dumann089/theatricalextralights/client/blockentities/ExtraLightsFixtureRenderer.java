@@ -267,7 +267,7 @@ public abstract class ExtraLightsFixtureRenderer<T extends BaseLightBlockEntity>
                 .endVertex();
     }
 
-    private static void addBeamVertex(VertexConsumer vc, Matrix4f m,
+    public static void addBeamVertex(VertexConsumer vc, Matrix4f m,
                                       int r, int g, int b, int a,
                                       float x, float y, float z) {
         if (Beam2DRenderTypes.isShadersActive()) {
@@ -605,16 +605,14 @@ public abstract class ExtraLightsFixtureRenderer<T extends BaseLightBlockEntity>
         int b = LensBloomCompat.whiten(cb, GLOW_WHITEN);
         int a = (int) (255 * intensityFrac);
 
-        Matrix4f m = stack.last().pose();
-
-        addBeamVertex(builder, m, r, g, b, a, -size, size, 0f);
-        addBeamVertex(builder, m, r, g, b, a, size, size, 0f);
-        addBeamVertex(builder, m, r, g, b, a, size, -size, 0f);
-        addBeamVertex(builder, m, r, g, b, a, -size, -size, 0f);
-
-        // El bloom se ejecuta únicamente cuando Shimmer está activo.
+        // Bloom: só o quad de cor pura. O miolo claro (mesmo tamanho, mesma cor, mais clara) fica sem bloom e é
+        // desenhado no fim do frame, depois do raymarch e de todos os beams (ver LensBloomCompat.queueLensCore).
         if (shimmerActive) {
             LensBloomCompat.renderBloomedQuad(stack, pr, pg, pb, size);
         }
+        LensBloomCompat.queueLensCore(stack, r, g, b, a, size);
+
+        // Lens flare: so aparece quando a camera olha direto pra lente (ver LensFlareCompat).
+        LensFlareCompat.submit(stack, color, size, intensity);
     }
 }

@@ -55,7 +55,6 @@ public class VL6CGoboRenderer extends ExtraLightsFixtureRenderer<VL6CGoboBlockEn
     private static final float SMOOTH_SPEED = 10f;
 
 
-    private final java.util.Map<VL6CGoboBlockEntity, GoboWheelAnimator> goboAnimators = new java.util.WeakHashMap<>();
 
     private final Map<VL6CGoboBlockEntity, float[]> structuralCache = new WeakHashMap<>();
     private final Map<VL6CGoboBlockEntity, Long> structuralCacheTicks = new WeakHashMap<>();
@@ -185,7 +184,7 @@ public class VL6CGoboRenderer extends ExtraLightsFixtureRenderer<VL6CGoboBlockEn
         if (blockEntity.getDisplayIntensity(partialTicks) <= 0) return;
 
         if (blockEntity.getGobo() >= 0) {
-            GoboWheelAnimator animator = goboAnimators.computeIfAbsent(blockEntity, k -> new GoboWheelAnimator());
+            GoboWheelAnimator animator = blockEntity.getGoboAnimator();
 
             Vec3 localLensOffset = new Vec3(0.5f, 0.643f, 0.137f);
             float[] panPivot = blockEntity.getFixture().getPanRotationPosition();

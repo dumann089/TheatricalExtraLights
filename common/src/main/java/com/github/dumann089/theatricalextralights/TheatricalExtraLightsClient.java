@@ -179,6 +179,16 @@ public class TheatricalExtraLightsClient {
         BlockEntityRendererRegistry.register(BlockEntities.GERB_GOLD.get(), ctx -> new StaticFixtureRenderer<>(ctx));
         BlockEntityRendererRegistry.register(BlockEntities.PYRO_FAN.get(), ctx -> new StaticFixtureRenderer<>(ctx));
 
+        BlockEntityRendererRegistry.register(BlockEntities.CROWD.get(),
+                com.github.dumann089.theatricalextralights.client.blockentities.CrowdRenderer::new);
+        // o atlas de skins do público é refeito quando os resource packs recarregam (F3+T)
+        dev.architectury.registry.ReloadListenerRegistry.register(net.minecraft.server.packs.PackType.CLIENT_RESOURCES,
+                (net.minecraft.server.packs.resources.ResourceManagerReloadListener)
+                        resourceManager -> {
+                            com.github.dumann089.theatricalextralights.client.crowd.CrowdSkinPool.invalidate();
+                            com.github.dumann089.theatricalextralights.client.crowd.gpu.CrowdGpu.invalidate();
+                        });
+
         EntityRendererRegistry.register(ModEntities.FIREWORK_ROCKET, FireworkRocketRenderer::new);
         com.github.dumann089.theatricalextralights.client.followspot.FollowspotCameraClient.init();
         com.github.dumann089.theatricalextralights.client.broadcast.BroadcastCameraClient.init();

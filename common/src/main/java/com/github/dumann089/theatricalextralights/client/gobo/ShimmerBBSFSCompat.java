@@ -142,6 +142,11 @@ public final class ShimmerBBSFSCompat {
         return available;
     }
 
+    /** GLSL do Shimmer (já sem #version, com #define ADDITIVE se for o caso), ou null se o Shimmer não estiver instalado. */
+    public static String shimmerGlsl() {
+        return isAvailable() ? shimmerShaderSource : null;
+    }
+
     public static String patchVertexShader(String source) {
         if (source == null || !isAvailable()) {
             return source;
@@ -193,6 +198,11 @@ public final class ShimmerBBSFSCompat {
         );
     }
 
+    /** O shader do público em GPU também usa as luzes do Shimmer (injetadas por CrowdShaderProvider). */
+    private static boolean isCrowdShader(ShaderInstance shader) {
+        return shader != null && "crowd_gpu".equals(shader.getName());
+    }
+
     public static boolean isBbsFsModelShader(ShaderInstance shader) {
         if (shader == null) {
             return false;
@@ -208,7 +218,7 @@ public final class ShimmerBBSFSCompat {
     }
 
     public static void bind(ShaderInstance shader) {
-        if (!isAvailable() || !isBbsFsModelShader(shader)) {
+        if (!isAvailable() || !(isBbsFsModelShader(shader) || isCrowdShader(shader))) {
             return;
         }
 

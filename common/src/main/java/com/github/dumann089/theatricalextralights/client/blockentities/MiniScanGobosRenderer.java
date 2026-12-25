@@ -59,7 +59,6 @@ public class MiniScanGobosRenderer extends ExtraLightsFixtureRenderer<MiniScanGo
         super(context);
     }
 
-    private final java.util.Map<MiniScanGobosBlockEntity, GoboWheelAnimator> goboAnimators = new java.util.WeakHashMap<>();
 
 
     private float[] getThrottledStructuralTransforms(MiniScanGobosBlockEntity be, BlockState state) {
@@ -190,7 +189,7 @@ public class MiniScanGobosRenderer extends ExtraLightsFixtureRenderer<MiniScanGo
         if (blockEntity.getDisplayIntensity(partialTicks) <= 0) return;
 
         if (blockEntity.getGobo() >= 0) {
-            GoboWheelAnimator animator = goboAnimators.computeIfAbsent(blockEntity, k -> new GoboWheelAnimator());
+            GoboWheelAnimator animator = blockEntity.getGoboAnimator();
 
             Vec3 localLensOffset = new Vec3(0.5f, 0.726f, 0.421f);
             float[] panPivot = blockEntity.getFixture().getPanRotationPosition();

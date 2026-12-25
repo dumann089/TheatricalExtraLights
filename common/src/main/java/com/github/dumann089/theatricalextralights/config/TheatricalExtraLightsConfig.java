@@ -31,6 +31,22 @@ public class TheatricalExtraLightsConfig {
     /** Multiplicateur de portee du jet CO2 (Flow2Jet) ; 1 = environ 9 blocs a pleine pression. */
     private Float co2JetReach = 1.0f;
     private Boolean renderLens = true;
+    /** Lens flare (estrela de 8 raios + bloom do Shimmer) quando a camera olha direto pra lente. */
+    private Boolean lensFlareEnabled = true;
+    /** Multiplicador do brilho do flare. */
+    private Float lensFlareIntensity = 1.0f;
+    /** Multiplicador do tamanho do flare (fixo no mundo, não depende da distância). */
+    private Float lensFlareSize = 1.0f;
+    /** Depth of field nas câmeras (operador, jumbotron e mesa de corte). */
+    private Boolean cameraDofEnabled = true;
+    /** Intensidade do desfoque do depth of field das câmeras. */
+    private Float cameraDofStrength = 1.0f;
+    /** Cone (graus) em torno do eixo do feixe em que o flare aparece; some totalmente fora dele. */
+    private Float lensFlareAxisAngle = 22.0f;
+    /** Cone (graus) em torno do centro da tela em que o flare aparece. */
+    private Float lensFlareGazeAngle = 32.0f;
+    /** Esconde o flare quando ha blocos entre a camera e a lente. */
+    private Boolean lensFlareOcclusion = true;
     private Float maxGoboDistance = 500.0f;
     /** Multiplicador de brilho do gobo projetado (shader GoboBrightness). */
     private Float goboBrightness = 1.0f;
@@ -38,6 +54,8 @@ public class TheatricalExtraLightsConfig {
     private Float goboSurfaceTint = 0.6f;
     private Boolean render2DBeam = true;
     private List<String> laserPassThroughBlocks = null;
+
+    private Boolean indexedGoboWheelAnimation = true;
 
     private Boolean volumetricBeamEnabled = true;
     private Float volumetricBeamDistance = 64.0f;
@@ -244,6 +262,11 @@ public class TheatricalExtraLightsConfig {
     public static float getVolumetricBeamMaxAlpha() { return INSTANCE.volumetricBeamMaxAlpha; }
     public static float getVolumetricBeamFadeLength() { return INSTANCE.volumetricBeamFadeLength != null ? INSTANCE.volumetricBeamFadeLength : 2.0f; }
 
+    public static boolean isIndexedGoboWheelAnimationEnabled() {
+        return INSTANCE.indexedGoboWheelAnimation == null
+                || INSTANCE.indexedGoboWheelAnimation;
+    }
+
     public static boolean isRaymarchEngine() {
         String engine = INSTANCE.volumetricEngine;
         return engine == null || !"LEGACY_SLICES".equalsIgnoreCase(engine.trim());
@@ -440,6 +463,35 @@ public class TheatricalExtraLightsConfig {
         return Math.max(0.5f, Math.min(3.0f, v));
     }
     public static boolean shouldRenderLens() { return INSTANCE.renderLens; }
+    public static boolean isCameraDofEnabled() { return INSTANCE.cameraDofEnabled == null || INSTANCE.cameraDofEnabled; }
+    public static void setCameraDofEnabled(boolean value) { INSTANCE.cameraDofEnabled = value; save(); }
+    public static float getCameraDofStrength() {
+        float v = INSTANCE.cameraDofStrength != null ? INSTANCE.cameraDofStrength : 1.0f;
+        return Math.max(0.2f, Math.min(3.0f, v));
+    }
+    public static void setCameraDofStrength(float value) { INSTANCE.cameraDofStrength = Math.max(0.2f, Math.min(3.0f, value)); save(); }
+    public static boolean isLensFlareEnabled() { return INSTANCE.lensFlareEnabled == null || INSTANCE.lensFlareEnabled; }
+    public static void setLensFlareEnabled(boolean value) { INSTANCE.lensFlareEnabled = value; save(); }
+    public static float getLensFlareIntensity() {
+        float v = INSTANCE.lensFlareIntensity != null ? INSTANCE.lensFlareIntensity : 1.0f;
+        return Math.max(0.0f, Math.min(4.0f, v));
+    }
+    /** Maior valor da opção Tamanho do lens flare (era 3). */
+    public static final float LENS_FLARE_SIZE_MAX = 10.0f;
+
+    public static float getLensFlareSize() {
+        float v = INSTANCE.lensFlareSize != null ? INSTANCE.lensFlareSize : 1.0f;
+        return Math.max(0.2f, Math.min(LENS_FLARE_SIZE_MAX, v));
+    }
+    public static float getLensFlareAxisAngle() {
+        float v = INSTANCE.lensFlareAxisAngle != null ? INSTANCE.lensFlareAxisAngle : 22.0f;
+        return Math.max(5.0f, Math.min(80.0f, v));
+    }
+    public static float getLensFlareGazeAngle() {
+        float v = INSTANCE.lensFlareGazeAngle != null ? INSTANCE.lensFlareGazeAngle : 32.0f;
+        return Math.max(5.0f, Math.min(90.0f, v));
+    }
+    public static boolean isLensFlareOcclusion() { return INSTANCE.lensFlareOcclusion == null || INSTANCE.lensFlareOcclusion; }
     public static float getMaxGoboDistance() { return INSTANCE.maxGoboDistance; }
     public static float getGoboBrightness() {
         float v = INSTANCE.goboBrightness != null ? INSTANCE.goboBrightness : 1.0f;
@@ -620,6 +672,29 @@ public class TheatricalExtraLightsConfig {
     public static void setRgbBarBeamIntensity(float value) { INSTANCE.rgbBarBeamIntensity = Math.max(0f, Math.min(4.0f, value)); save(); }
     public static void setCo2JetReach(float value) { INSTANCE.co2JetReach = Math.max(0.5f, Math.min(3.0f, value)); save(); }
     public static void setRenderLens(boolean value) { INSTANCE.renderLens = value; save(); }
+    public static void setLensFlareOcclusion(boolean value) { INSTANCE.lensFlareOcclusion = value; save(); }
+    public static void setLensFlareIntensity(float value) {
+        INSTANCE.lensFlareIntensity = Math.max(0.0f, Math.min(4.0f, value));
+        save();
+    }
+    public static void setLensFlareSize(float value) {
+        INSTANCE.lensFlareSize = Math.max(0.2f, Math.min(LENS_FLARE_SIZE_MAX, value));
+        save();
+    }
+
+    public static void setIndexedGoboWheelAnimationEnabled(boolean value) {
+        INSTANCE.indexedGoboWheelAnimation = value;
+        save();
+    }
+
+    public static void setLensFlareAxisAngle(float value) {
+        INSTANCE.lensFlareAxisAngle = Math.max(5.0f, Math.min(80.0f, value));
+        save();
+    }
+    public static void setLensFlareGazeAngle(float value) {
+        INSTANCE.lensFlareGazeAngle = Math.max(5.0f, Math.min(90.0f, value));
+        save();
+    }
     public static void setMaxGoboDistance(float value) { INSTANCE.maxGoboDistance = value; save(); }
     public static void setGoboBrightness(float value) {
         INSTANCE.goboBrightness = Math.max(0.0f, Math.min(4.0f, value));
