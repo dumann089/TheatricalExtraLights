@@ -5,6 +5,9 @@ import com.github.dumann089.theatricalextralights.blockentities.RollCurtainBlock
 import com.github.dumann089.theatricalextralights.client.RollCurtainTextureCache;
 import com.github.dumann089.theatricalextralights.util.RollCurtainImageStore;
 import com.github.dumann089.theatricalextralights.util.TheatricalNetworkAccess;
+import dev.architectury.event.events.common.LifecycleEvent;
+import dev.architectury.event.events.common.PlayerEvent;
+import dev.architectury.event.events.common.TickEvent;
 import dev.architectury.networking.NetworkManager;
 import dev.architectury.utils.Env;
 import dev.architectury.utils.EnvExecutor;
@@ -20,8 +23,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public final class RollCurtainNetwork {
@@ -54,7 +59,12 @@ public final class RollCurtainNetwork {
 
     private static final long TRANSFER_TIMEOUT_MS = 120_000L;
 
+    /** 2 pieces of 24 KB per tick: about 8 Mbit/s. */
+    private static final int CHUNKS_PER_TICK = 2;
+    private static final int HOST_CHUNKS_PER_TICK = 200;
+
     private static final Map<UUID, PendingUpload> SERVER_UPLOADS = new HashMap<>();
+    private static final Map<UUID, ImageQueue> SERVER_DOWNLOADS = new HashMap<>();
     private static final Map<UUID, PendingDownload> CLIENT_DOWNLOADS = new HashMap<>();
 
     private static boolean registered;
@@ -68,6 +78,16 @@ public final class RollCurtainNetwork {
         }
 
         registered = true;
+
+        TickEvent.SERVER_POST.register(RollCurtainNetwork::sendWaitingImages);
+        PlayerEvent.PLAYER_QUIT.register(player -> {
+            SERVER_DOWNLOADS.remove(player.getUUID());
+            SERVER_UPLOADS.values().removeIf(upload -> upload.playerId.equals(player.getUUID()));
+        });
+        LifecycleEvent.SERVER_STOPPED.register(server -> {
+            SERVER_DOWNLOADS.clear();
+            SERVER_UPLOADS.clear();
+        });
 
         NetworkManager.registerReceiver(
                 NetworkManager.Side.C2S,
@@ -351,14 +371,33 @@ public final class RollCurtainNetwork {
             return;
         }
 
-        byte[] data = RollCurtainImageStore.read(server, filename);
+        SERVER_DOWNLOADS.computeIfAbsent(player.getUUID(), id -> new ImageQueue()).add(filename);
+    }
 
-        if (data.length == 0 || data.length > MAX_IMAGE_BYTES) {
-            sendImageFailure(player, filename);
-            return;
+    /** Sends a little of the waiting images at every tick, so that they never fill the connection of a player. */
+    private static void sendWaitingImages(MinecraftServer server) {
+        Iterator<Map.Entry<UUID, ImageQueue>> iterator = SERVER_DOWNLOADS.entrySet().iterator();
+
+        while (iterator.hasNext()) {
+            Map.Entry<UUID, ImageQueue> entry = iterator.next();
+            ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+
+            if (player == null) {
+                iterator.remove();
+                continue;
+            }
+
+            // The player who hosts the world has no network in between.
+            int chunks = server.isSingleplayerOwner(player.getGameProfile())
+                    ? HOST_CHUNKS_PER_TICK
+                    : CHUNKS_PER_TICK;
+
+            entry.getValue().send(server, player, chunks);
+
+            if (entry.getValue().isEmpty()) {
+                iterator.remove();
+            }
         }
-
-        sendImageInChunks(player, filename, data);
     }
 
     private static void sendImageFailure(ServerPlayer player, String filename) {
@@ -374,31 +413,28 @@ public final class RollCurtainNetwork {
         NetworkManager.sendToPlayer(player, IMAGE_DATA, response);
     }
 
-    private static void sendImageInChunks(
+    private static void sendImageChunk(
             ServerPlayer player,
+            UUID transferId,
             String filename,
-            byte[] data
+            byte[] data,
+            int index
     ) {
-        UUID transferId = UUID.randomUUID();
-        int chunkCount = expectedChunkCount(data.length);
+        int start = index * CHUNK_BYTES;
+        int end = Math.min(data.length, start + CHUNK_BYTES);
 
-        for (int index = 0; index < chunkCount; index++) {
-            int start = index * CHUNK_BYTES;
-            int end = Math.min(data.length, start + CHUNK_BYTES);
+        byte[] chunk = Arrays.copyOfRange(data, start, end);
 
-            byte[] chunk = Arrays.copyOfRange(data, start, end);
+        FriendlyByteBuf response = new FriendlyByteBuf(Unpooled.buffer());
 
-            FriendlyByteBuf response = new FriendlyByteBuf(Unpooled.buffer());
+        response.writeUUID(transferId);
+        response.writeUtf(filename, 128);
+        response.writeInt(data.length);
+        response.writeInt(index);
+        response.writeInt(expectedChunkCount(data.length));
+        response.writeByteArray(chunk);
 
-            response.writeUUID(transferId);
-            response.writeUtf(filename, 128);
-            response.writeInt(data.length);
-            response.writeInt(index);
-            response.writeInt(chunkCount);
-            response.writeByteArray(chunk);
-
-            NetworkManager.sendToPlayer(player, IMAGE_DATA, response);
-        }
+        NetworkManager.sendToPlayer(player, IMAGE_DATA, response);
     }
 
     private static void receiveDownloadChunk(
@@ -454,6 +490,8 @@ public final class RollCurtainNetwork {
         }
 
         download.lastActivity = System.currentTimeMillis();
+
+        RollCurtainTextureCache.markReceiving(filename);
 
         if (download.chunks[chunkIndex] == null) {
             download.chunks[chunkIndex] = chunk;
@@ -614,6 +652,62 @@ public final class RollCurtainNetwork {
 
     public static void clearClientDownloads() {
         CLIENT_DOWNLOADS.clear();
+    }
+
+    /** The images that a player waits for, sent one after the other. */
+    private static final class ImageQueue {
+        private final Set<String> waiting = new LinkedHashSet<>();
+
+        private String filename;
+        private UUID transferId;
+        private byte[] data;
+        private int nextChunk;
+
+        /** An image that is already waiting or on its way is not sent twice. */
+        private void add(String name) {
+            if (!name.equals(filename)) {
+                waiting.add(name);
+            }
+        }
+
+        private boolean isEmpty() {
+            return filename == null && waiting.isEmpty();
+        }
+
+        private void send(MinecraftServer server, ServerPlayer player, int chunks) {
+            while (chunks > 0 && !isEmpty()) {
+                if (filename == null && !startNext(server, player)) {
+                    continue;
+                }
+
+                sendImageChunk(player, transferId, filename, data, nextChunk++);
+                chunks--;
+
+                if (nextChunk == expectedChunkCount(data.length)) {
+                    filename = null;
+                    data = null;
+                }
+            }
+        }
+
+        private boolean startNext(MinecraftServer server, ServerPlayer player) {
+            Iterator<String> names = waiting.iterator();
+            String name = names.next();
+            names.remove();
+
+            byte[] image = RollCurtainImageStore.read(server, name);
+
+            if (image.length == 0 || image.length > MAX_IMAGE_BYTES) {
+                sendImageFailure(player, name);
+                return false;
+            }
+
+            filename = name;
+            data = image;
+            transferId = UUID.randomUUID();
+            nextChunk = 0;
+            return true;
+        }
     }
 
     private static final class PendingUpload {
