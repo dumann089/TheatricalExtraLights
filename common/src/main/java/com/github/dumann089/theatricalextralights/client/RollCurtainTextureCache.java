@@ -81,6 +81,11 @@ public final class RollCurtainTextureCache {
         return IMAGE_ASPECTS.getOrDefault(filename, 1.0F);
     }
 
+    /** A piece of the image has arrived: no need to ask again while the others follow. */
+    public static void markReceiving(String filename) {
+        REQUESTED_AT.put(filename, System.currentTimeMillis());
+    }
+
     public static void markRequestFailed(String filename) {
         checkWorld();
 
