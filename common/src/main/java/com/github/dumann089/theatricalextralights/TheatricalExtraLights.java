@@ -61,6 +61,7 @@ public class TheatricalExtraLights {
         Items.init();
         BlockEntities.init();
         ModEntities.init();
+        com.github.dumann089.theatricalextralights.entities.BroadcastCameraEntity.registerEvents();
         ModParticle.initialize();
         ModSounds.initialize();
         ModNetworkHandler.register();
