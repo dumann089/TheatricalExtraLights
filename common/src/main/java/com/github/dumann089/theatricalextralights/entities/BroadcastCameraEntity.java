@@ -1,6 +1,7 @@
 package com.github.dumann089.theatricalextralights.entities;
 
 import com.github.dumann089.theatricalextralights.items.Items;
+import dev.architectury.event.events.common.PlayerEvent;
 import dev.architectury.networking.NetworkManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -407,6 +408,18 @@ public class BroadcastCameraEntity extends Entity {
         double backX = Math.sin(rad) * 1.0;
         double backZ = -Math.cos(rad) * 1.0;
         moveFunction.accept(passenger, getX() + backX, getY(), getZ() + backZ);
+    }
+
+    /**
+     * A player who leaves the game takes the vehicle along: the game saves it in the player file and removes it from
+     * the world. Getting off first leaves the camera where it stands, on air for the others.
+     */
+    public static void registerEvents() {
+        PlayerEvent.PLAYER_QUIT.register(player -> {
+            if (player.getVehicle() instanceof BroadcastCameraEntity) {
+                player.stopRiding();
+            }
+        });
     }
 
     @Override
