@@ -2,24 +2,30 @@ package com.github.dumann089.theatricalextralights.show;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 
+import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.zip.GZIPInputStream;
 
 public final class ShowRecording {
     public static final int VERSION = 1;
     public static final int MAX_DURATION_TICKS = 36000;
     public static final int MAX_FRAMES = MAX_DURATION_TICKS + 1;
     public static final int MAX_COMPRESSED_BYTES = 8_000_000;
+    /** Most memory that a show may take once unpacked: a small file can hold far more than its size. */
+    private static final long MAX_UNPACKED_BYTES = 1L << 30;
 
     public String name = "New Show";
     public int durationTicks = 1;
@@ -222,9 +228,12 @@ public final class ShowRecording {
             throw new IOException("Invalid show file size");
         }
 
-        try (ByteArrayInputStream input = new ByteArrayInputStream(bytes)) {
-            CompoundTag root = NbtIo.readCompressed(input);
+        try (DataInputStream input = new DataInputStream(new BufferedInputStream(
+                new GZIPInputStream(new ByteArrayInputStream(bytes))))) {
+            CompoundTag root = NbtIo.read(input, new NbtAccounter(MAX_UNPACKED_BYTES));
             return fromNbt(root);
+        } catch (RuntimeException e) {
+            throw new IOException("Unreadable show", e);
         }
     }
 }
