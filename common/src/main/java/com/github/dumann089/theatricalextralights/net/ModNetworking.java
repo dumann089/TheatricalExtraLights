@@ -1,7 +1,10 @@
 package com.github.dumann089.theatricalextralights.net;
 
+import com.github.dumann089.theatricalextralights.client.gobo.GoboLibrary;
 import com.github.dumann089.theatricalextralights.util.GlobalGoboManager;
 import com.github.dumann089.theatricalextralights.util.GoboFileManager;
+import com.github.dumann089.theatricalextralights.util.GoboFileRules;
+import com.github.dumann089.theatricalextralights.util.GoboTransfer;
 import dev.architectury.networking.NetworkManager;
 import dev.architectury.event.events.common.PlayerEvent;
 import dev.architectury.utils.Env;
@@ -24,11 +27,13 @@ public class ModNetworking {
     public static final ResourceLocation SEND_GOBO = new ResourceLocation("theatricalextralights", "send_gobo");
     public static final ResourceLocation SYNC_MAPPINGS = new ResourceLocation("theatricalextralights", "sync_mappings");
 
-    private static final Map<UUID, Map<String, byte[][]>> uploadBuffers = new HashMap<>();
+    /** The upload in progress of each player. Server thread only. */
+    private static final Map<UUID, GoboTransfer> UPLOADS = new HashMap<>();
 
     public static void register() {
         LifecycleEvent.SERVER_STARTED.register(server -> GlobalGoboManager.load(server));
         PlayerEvent.PLAYER_JOIN.register(player -> sendMappingsToPlayer((ServerPlayer) player));
+        PlayerEvent.PLAYER_QUIT.register(player -> UPLOADS.remove(player.getUUID()));
 
         // USAMOS EnvExecutor. No hace comparaciones, así que no da error de "incomparable types"
         EnvExecutor.runInEnv(Env.CLIENT, () -> () -> {
@@ -45,36 +50,8 @@ public class ModNetworking {
             byte[] chunkData = buf.readByteArray();
 
             context.queue(() -> {
-                MinecraftServer server = context.getPlayer().getServer();
-                UUID playerId = context.getPlayer().getUUID();
-
-                if (fileName.isEmpty()) {
-                    Map<String, String> libMap = GlobalGoboManager.getAllMappings().get(libraryName);
-                    if (libMap != null) libMap.remove(String.valueOf(slot));
-                    GlobalGoboManager.save(server);
-                    syncMappingsToAll(server);
-                    return;
-                }
-
-                uploadBuffers.putIfAbsent(playerId, new HashMap<>());
-                Map<String, byte[][]> playerBuffer = uploadBuffers.get(playerId);
-                playerBuffer.putIfAbsent(fileName, new byte[totalChunks][]);
-                playerBuffer.get(fileName)[chunkIndex] = chunkData;
-
-                boolean complete = true;
-                int totalSize = 0;
-                for (byte[] c : playerBuffer.get(fileName)) { if (c == null) { complete = false; break; } totalSize += c.length; }
-
-                if (complete) {
-                    byte[] fullData = new byte[totalSize];
-                    int offset = 0;
-                    for (byte[] c : playerBuffer.get(fileName)) { System.arraycopy(c, 0, fullData, offset, c.length); offset += c.length; }
-
-                    GoboFileManager.saveToServerWorld(server, fileName, fullData);
-                    GlobalGoboManager.setMapping(libraryName, slot, fileName);
-                    GlobalGoboManager.save(server);
-                    syncMappingsToAll(server);
-                    playerBuffer.remove(fileName);
+                if (context.getPlayer() instanceof ServerPlayer player) {
+                    receiveUpload(player, libraryName, slot, fileName, totalChunks, chunkIndex, chunkData);
                 }
             });
         });
@@ -85,7 +62,7 @@ public class ModNetworking {
                 MinecraftServer server = context.getPlayer().getServer();
                 byte[] data = GoboFileManager.readFromServerWorld(server, fileName);
                 if (data.length > 0) {
-                    int chunkSize = 20000;
+                    int chunkSize = GoboFileRules.CHUNK_BYTES;
                     int totalChunks = (int) Math.ceil((double) data.length / chunkSize);
                     for (int i = 0; i < totalChunks; i++) {
                         int start = i * chunkSize;
@@ -105,6 +82,49 @@ public class ModNetworking {
 
         // S2C: SOLO se registran del lado cliente. Esto es lo que rompía el server.
         EnvExecutor.runInEnv(Env.CLIENT, () -> () -> registerClientReceivers());
+    }
+
+    /** Anything that is not a proper upload from a player who may build is ignored. */
+    static void receiveUpload(ServerPlayer player, String libraryName, int slot, String fileName,
+                              int totalChunks, int chunkIndex, byte[] chunkData) {
+        UUID playerId = player.getUUID();
+        if (!player.mayBuild() || !isSlot(libraryName, slot)) {
+            UPLOADS.remove(playerId);
+            return;
+        }
+
+        MinecraftServer server = player.getServer();
+        if (fileName.isEmpty()) {
+            Map<String, String> libMap = GlobalGoboManager.getAllMappings().get(libraryName);
+            if (libMap != null) libMap.remove(String.valueOf(slot));
+            GlobalGoboManager.save(server);
+            syncMappingsToAll(server);
+            return;
+        }
+
+        if (!GoboFileRules.isValidName(fileName)) {
+            UPLOADS.remove(playerId);
+            return;
+        }
+
+        String key = libraryName + "/" + slot + "/" + fileName;
+        byte[] whole = UPLOADS.computeIfAbsent(playerId, id -> new GoboTransfer())
+                .accept(key, totalChunks, chunkIndex, chunkData);
+        if (whole == null) return;
+
+        UPLOADS.remove(playerId);
+        if (GoboFileManager.saveToServerWorld(server, fileName, whole)) {
+            GlobalGoboManager.setMapping(libraryName, slot, fileName);
+            GlobalGoboManager.save(server);
+            syncMappingsToAll(server);
+        }
+    }
+
+    private static boolean isSlot(String libraryName, int slot) {
+        for (GoboLibrary library : GoboLibrary.values()) {
+            if (library.name().equals(libraryName)) return slot >= 0 && slot < library.getSlotCount();
+        }
+        return false;
     }
 
     private static void registerClientReceivers() {

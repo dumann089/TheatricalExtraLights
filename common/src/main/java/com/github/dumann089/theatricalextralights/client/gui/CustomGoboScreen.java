@@ -6,6 +6,7 @@ import com.github.dumann089.theatricalextralights.client.gobo.GoboLibrary;
 import com.github.dumann089.theatricalextralights.net.ModNetworking;
 import com.github.dumann089.theatricalextralights.util.GlobalGoboManager;
 import com.github.dumann089.theatricalextralights.util.GoboFileManager;
+import com.github.dumann089.theatricalextralights.util.GoboFileRules;
 import dev.architectury.networking.NetworkManager;
 import io.netty.buffer.Unpooled;
 import net.minecraft.client.Minecraft;
@@ -19,7 +20,6 @@ import org.lwjgl.glfw.GLFW;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Gobos personnalises : a gauche la grille des PNG locaux, a droite la roue du projecteur
@@ -180,7 +180,7 @@ public class CustomGoboScreen extends TelScaledScreen {
     private void loadAvailableFiles() {
         availableFiles.clear();
         File dir = GoboFileManager.getLocalConfigDir();
-        File[] files = dir.listFiles((d, name) -> name.toLowerCase(Locale.ROOT).endsWith(".png"));
+        File[] files = dir.listFiles((d, name) -> GoboFileRules.isValidName(name));
         if (files != null) {
             for (File f : files) {
                 availableFiles.add(f.getName());
@@ -420,10 +420,10 @@ public class CustomGoboScreen extends TelScaledScreen {
         }
 
         byte[] imageData = GoboFileManager.readLocalGobo(selectedFile);
-        if (imageData.length == 0) {
+        if (!GoboFileRules.isPng(imageData)) { // the server would refuse it
             return;
         }
-        int chunkSize = 20000;
+        int chunkSize = GoboFileRules.CHUNK_BYTES;
         int totalChunks = (int) Math.ceil((double) imageData.length / chunkSize);
         for (int i = 0; i < totalChunks; i++) {
             int start = i * chunkSize;

@@ -20,12 +20,7 @@ public class GoboFileManager {
     }
 
     public static byte[] readLocalGobo(String fileName) {
-        if (fileName == null || fileName.isEmpty()) return new byte[0];
-        File file = new File(getLocalConfigDir(), fileName);
-        if (file.exists()) {
-            try { return Files.readAllBytes(file.toPath()); } catch (IOException e) { e.printStackTrace(); }
-        }
-        return new byte[0];
+        return read(getLocalConfigDir().toPath(), fileName);
     }
 
     // --- CARPETA DEL MUNDO (Aislada por servidor) ---
@@ -37,19 +32,35 @@ public class GoboFileManager {
         return dir;
     }
 
-    public static void saveToServerWorld(MinecraftServer server, String fileName, byte[] data) {
+    /** Returns false, and writes nothing, when the name or the content is refused. */
+    public static boolean saveToServerWorld(MinecraftServer server, String fileName, byte[] data) {
         File dir = getServerWorldDir(server);
-        if (dir == null || data == null || data.length == 0) return;
-        try { Files.write(new File(dir, fileName).toPath(), data); } catch (IOException e) { e.printStackTrace(); }
+        return dir != null && write(dir.toPath(), fileName, data);
     }
 
     public static byte[] readFromServerWorld(MinecraftServer server, String fileName) {
         File dir = getServerWorldDir(server);
-        if (dir == null || fileName == null || fileName.isEmpty()) return new byte[0];
-        File file = new File(dir, fileName);
-        if (file.exists()) {
-            try { return Files.readAllBytes(file.toPath()); } catch (IOException e) { e.printStackTrace(); }
+        return dir == null ? new byte[0] : read(dir.toPath(), fileName);
+    }
+
+    static boolean write(Path dir, String fileName, byte[] data) {
+        Path file = GoboFileRules.resolve(dir, fileName);
+        if (file == null || !GoboFileRules.isPng(data)) return false;
+        try {
+            Files.write(file, data);
+            return true;
+        } catch (IOException e) {
+            e.printStackTrace();
+            return false;
         }
+    }
+
+    static byte[] read(Path dir, String fileName) {
+        Path file = GoboFileRules.resolve(dir, fileName);
+        if (file == null || !Files.isRegularFile(file)) return new byte[0];
+        try {
+            if (Files.size(file) <= GoboFileRules.MAX_FILE_BYTES) return Files.readAllBytes(file);
+        } catch (IOException e) { e.printStackTrace(); }
         return new byte[0];
     }
 }

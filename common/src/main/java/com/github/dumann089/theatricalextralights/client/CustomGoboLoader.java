@@ -2,6 +2,8 @@ package com.github.dumann089.theatricalextralights.client;
 
 import com.github.dumann089.theatricalextralights.net.ModNetworking;
 import com.github.dumann089.theatricalextralights.util.GoboFileManager;
+import com.github.dumann089.theatricalextralights.util.GoboFileRules;
+import com.github.dumann089.theatricalextralights.util.GoboTransfer;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.architectury.networking.NetworkManager;
 import io.netty.buffer.Unpooled;
@@ -14,6 +16,7 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -42,11 +45,17 @@ public class CustomGoboLoader {
             return LOADED_GOBOS.get(fileName);
         }
 
-        File localFile =
-                new File(
-                        GoboFileManager.getLocalConfigDir(),
+        Path localPath =
+                GoboFileRules.resolve(
+                        GoboFileManager.getLocalConfigDir().toPath(),
                         fileName
                 );
+
+        if (localPath == null) {
+            return null;
+        }
+
+        File localFile = localPath.toFile();
 
         if (localFile.exists()) {
 
@@ -84,46 +93,28 @@ public class CustomGoboLoader {
         return null;
     }
 
-    /** Morceaux en cours de reception par fichier : index → donnees. */
-    private static final java.util.Map<String, byte[][]> PENDING_CHUNKS = new java.util.HashMap<>();
+    /** The file that the server is sending. */
+    private static final GoboTransfer DOWNLOAD = new GoboTransfer();
 
-    /**
-     * Range un morceau et retourne le fichier complet quand tous sont arrives, null sinon.
-     */
+    /** Keeps a piece and returns the whole file with the last one, null before that or when it is refused. */
     public static byte[] collectChunk(String fileName, int totalChunks, int chunkIndex, byte[] chunkData) {
-        if (totalChunks <= 1) {
-            return chunkData;
-        }
-        byte[][] parts = PENDING_CHUNKS.computeIfAbsent(fileName, k -> new byte[totalChunks][]);
-        if (parts.length != totalChunks) {
-            parts = new byte[totalChunks][];
-            PENDING_CHUNKS.put(fileName, parts);
-        }
-        if (chunkIndex < 0 || chunkIndex >= totalChunks) {
+        if (!GoboFileRules.isValidName(fileName)) {
+            DOWNLOAD.clear();
             return null;
         }
-        parts[chunkIndex] = chunkData;
-        int size = 0;
-        for (byte[] p : parts) {
-            if (p == null) {
-                return null;
-            }
-            size += p.length;
-        }
-        byte[] whole = new byte[size];
-        int pos = 0;
-        for (byte[] p : parts) {
-            System.arraycopy(p, 0, whole, pos, p.length);
-            pos += p.length;
-        }
-        PENDING_CHUNKS.remove(fileName);
-        return whole;
+        return DOWNLOAD.accept(fileName, totalChunks, chunkIndex, chunkData);
     }
 
     public static void receiveBytesFromServer(
             String fileName,
             byte[] data
     ) {
+
+        // An older gobo may be another kind of image with a .png name: only a PNG can be judged here.
+        if (GoboFileRules.hasPngSignature(data) && !GoboFileRules.isPng(data)) {
+            LOADED_GOBOS.put(fileName, null);
+            return;
+        }
 
         try (ByteArrayInputStream stream =
                      new ByteArrayInputStream(data)) {
@@ -212,5 +203,6 @@ public class CustomGoboLoader {
         LOADED_GOBOS.clear();
         LOADED_IMAGES.clear();
         REQUESTED_GOBOS.clear();
+        DOWNLOAD.clear();
     }
 }
